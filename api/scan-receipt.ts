@@ -12,7 +12,8 @@
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
-const DEFAULT_MODEL = 'google/gemini-2.5-flash';
+// Cheap, capable vision model from the AI Gateway catalog; override with AI_GATEWAY_MODEL.
+const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
 const DAILY_LIMIT = Number(process.env.SCAN_DAILY_LIMIT ?? 30);
 const MAX_BASE64_LENGTH = 4_000_000; // ~3 MB image; Vercel's request limit is 4.5 MB
 
@@ -128,7 +129,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     return json({ receipt: output });
   } catch (error) {
-    console.error('scan-receipt failed', error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('scan-receipt failed', message);
+    if (/credit card|insufficient (funds|credit)|budget/i.test(message)) {
+      return json({ error: "Automatic reading isn't switched on for this app yet. Type the items in for now." }, 503);
+    }
     return json({ error: 'Reading the receipt failed. Please try again, or type the items in.' }, 502);
   }
 }

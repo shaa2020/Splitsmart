@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ccr-eadea446-sveopl, main]
-    paths-ignore: ['**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**', 'api/**', 'supabase/**', '.github/workflows/scan-smoke-test.yml']
 
 permissions:
   contents: write # needed to publish the release
