@@ -45,7 +45,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - Money is integer minor units everywhere (`src/domain/money.ts`). Never use floats for amounts.
 - Business logic goes in pure functions (`src/domain`, `src/features/*/*.ts`) with Jest tests; screens stay thin.
 - UI uses `src/components/ui` and semantic colours from `useTheme()`; no raw hex values in screens.
-- Be honest about unbuilt features: the app is device-local; Supabase is prepared but not wired to screens. Never fake payments, sync or invite acceptance.
+- Be honest about unbuilt features: the app is device-local; the Supabase schema is applied but no screen uses it yet. Never fake payments, sync or invite acceptance.
 - Run `npm run check` (typecheck + lint + tests) before committing.
 - In this cloud environment the Expo API is blocked: use `EXPO_OFFLINE=1 npx expo install <pkg>`.
 - RNTL v14: `render` and `fireEvent.*` are async — always `await` them. Use `import Stack from 'expo-router/stack'` and `import { Tabs } from 'expo-router/js-tabs'`.

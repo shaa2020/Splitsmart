@@ -20,7 +20,7 @@ React Native, Expo (SDK 58), TypeScript and Expo Router.
 | Settle up: fewest-payments suggestions, record full or partial payments | ✅ Working (manual records) |
 | QR invite: QR code, invite code, share / copy link | ⚠️ Generates links; **accepting invites needs the backend** |
 | Light / dark / system theme, responsive phone → desktop layouts | ✅ Working |
-| Supabase | ⚠️ Client and schema prepared; **not connected to any screen yet** |
+| Supabase | ⚠️ Project configured and schema applied; **not connected to any screen yet** |
 | Currency conversion between groups | ❌ Not built — totals per currency are never added together |
 
 ## Run it
@@ -72,15 +72,18 @@ put a secret / service-role key, database password or payment secret in them
 (the app refuses to use a secret key if one is supplied by mistake). The
 Account tab shows whether Supabase is configured.
 
-### Supabase (prepared, not yet active)
+### Supabase (schema live, app not using it yet)
 
 - `src/lib/supabase.ts` creates a client only when both variables are set and
   exposes `getBackendStatus()`. No screen reads or writes Supabase yet.
-- `supabase/migrations/20261203000000_initial_schema.sql` is a **draft** schema
-  (groups, members, expenses, shares, settlements, invites) with Row Level
-  Security. It has been validated against PostgreSQL 16 with a stubbed `auth`
-  schema, but has **not** been applied to a real project. Review it before
-  running `supabase db push`. Open items are listed at the top of the file.
+- `supabase/migrations/` holds the schema (groups, members, expenses, shares,
+  settlements, invites) with Row Level Security. Both migrations have been
+  **applied to the SplitSmart project** (`cgzodwmiwyhiykjhopzd`, eu-west-1) and
+  recorded in its migration history, so `supabase db push` won't re-run them.
+  Verified after applying: RLS on every table, signed-in users get only the
+  operations their policies allow, anonymous users get nothing, and the Supabase
+  security advisor reports no issues. Open items are listed at the top of the
+  initial migration.
 
 ## Project structure
 
