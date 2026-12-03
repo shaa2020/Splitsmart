@@ -41,12 +41,11 @@ npm start          # then scan the QR code with Expo Go (Android / iOS)
 - **See every check result:** GitHub → *Actions* tab. Each push runs typecheck,
   lint, tests and a production web build. The built website is downloadable as
   the `splitsmart-web` artifact on each run.
-- **Try the app on Vercel:** `vercel.json` is included (build `npm run build:web`,
-  output `dist`, fallback to `index.html` so refreshing any page works).
-  In Vercel: *Add New → Project → import this repo → Deploy*, then add these
-  environment variables (Production and Preview) and redeploy:
-  `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
-  `EXPO_PUBLIC_APP_URL` (your Vercel URL, used in QR invite links).
+- **Web version (Vercel):** <https://splitsmart-indol.vercel.app> — redeploys
+  automatically on every push to the branch (`vercel.json`: build
+  `npm run build:web`, output `dist`, SPA fallback). The Supabase URL,
+  publishable key and `EXPO_PUBLIC_APP_URL` are set in the Vercel project.
+  The main address is public; preview builds need your Vercel login.
 - **Android APK:** open
   <https://github.com/shaa2020/Splitsmart/releases/latest/download/SplitSmart.apk>
   on your phone (no GitHub login needed). It downloads the newest test build;
