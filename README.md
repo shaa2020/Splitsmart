@@ -47,11 +47,13 @@ npm start          # then scan the QR code with Expo Go (Android / iOS)
   environment variables (Production and Preview) and redeploy:
   `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
   `EXPO_PUBLIC_APP_URL` (your Vercel URL, used in QR invite links).
-- **Android APK:** GitHub → *Actions* → **Android APK** → open the latest run →
-  *Artifacts* → `SplitSmart-android-apk` (a zip containing the `.apk`). Unzip it
-  on your phone and install (allow "install unknown apps" when asked). Start a
-  fresh build any time with *Run workflow*. It's a test build signed with a
-  debug key — fine for you and friends, not for the Play Store.
+- **Android APK:** open
+  <https://github.com/shaa2020/Splitsmart/releases/latest/download/SplitSmart.apk>
+  on your phone (no GitHub login needed). It downloads the newest test build;
+  tap it and allow "install unknown apps" when asked. Every push to the branch
+  builds a new one (or *Actions → Android APK → Run workflow*), and the
+  *Releases* page shows which build is current. It's signed with a debug key:
+  fine for you and friends, not for the Play Store.
 - **Store builds (later):** EAS in the cloud —
   `npx eas-cli@latest build --profile production --platform android`.
 

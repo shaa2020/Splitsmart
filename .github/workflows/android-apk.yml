@@ -1,7 +1,8 @@
 name: Android APK
 
-# Builds an installable test APK on GitHub's servers.
-# Download it from the run page → Artifacts → "SplitSmart-android-apk".
+# Builds an installable test APK on GitHub's servers and publishes it as the
+# "Android test build" release, so it can be downloaded from any browser:
+#   https://github.com/shaa2020/Splitsmart/releases/latest/download/SplitSmart.apk
 # Run manually from the Actions tab ("Run workflow"), or on pushes to the dev branch.
 
 on:
@@ -9,6 +10,9 @@ on:
   push:
     branches: [ccr-eadea446-sveopl, main]
     paths-ignore: ['**.md', 'docs/**']
+
+permissions:
+  contents: write # needed to publish the release
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -50,10 +54,24 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk "SplitSmart-${{ github.run_number }}.apk"
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk SplitSmart.apk
+          cp SplitSmart.apk "SplitSmart-${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: SplitSmart-android-apk
           path: SplitSmart-*.apk
           retention-days: 14
+
+      - name: Publish as the latest release (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-latest
+        run: |
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" SplitSmart.apk \
+            --target "$GITHUB_SHA" \
+            --latest \
+            --title "Android test build #${{ github.run_number }}" \
+            --notes "Test APK built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}. Signed with a debug key: fine for testing, not for the Play Store. Tap SplitSmart.apk below to download, then allow 'install unknown apps' when Android asks."
