@@ -64,11 +64,12 @@ The app runs fine with no configuration at all.
 | Variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase **anon / publishable** key only |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase **publishable** key only (`sb_publishable_…`; the legacy `EXPO_PUBLIC_SUPABASE_ANON_KEY` name also works) |
 | `EXPO_PUBLIC_APP_URL` | Public web address, used in QR invite links |
 
 `EXPO_PUBLIC_*` values are bundled into the app and visible to anyone, so never
-put a service-role key, database password or payment secret in them. The
+put a secret / service-role key, database password or payment secret in them
+(the app refuses to use a secret key if one is supplied by mistake). The
 Account tab shows whether Supabase is configured.
 
 ### Supabase (prepared, not yet active)

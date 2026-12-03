@@ -58,6 +58,8 @@ export default function AccountScreen() {
             <Text variant="bodyStrong">Supabase backend</Text>
             {backend.state === 'configured' ? (
               <Badge label="Configured" tone="info" />
+            ) : backend.state === 'unsafe-key' ? (
+              <Badge label="Unsafe key" tone="negative" />
             ) : (
               <Badge label="Not configured" tone="warning" />
             )}
@@ -65,7 +67,9 @@ export default function AccountScreen() {
           <Text variant="caption" tone="muted">
             {backend.state === 'configured'
               ? 'Connection details are present. Sign-in and sync are not implemented yet, so the app still uses on-device data.'
-              : `Add ${backend.missing.join(' and ')} to your environment to prepare for sign-in and sync. See the README.`}
+              : backend.state === 'unsafe-key'
+                ? 'A secret key was provided. It has been ignored — use the publishable key instead and rotate the secret key in Supabase.'
+                : `Add ${backend.missing.join(' and ')} to your environment to prepare for sign-in and sync. See the README.`}
           </Text>
         </Card>
         <Banner
