@@ -26,7 +26,7 @@ export interface Group {
   isSample?: boolean;
 }
 
-export type SplitMethod = 'equal' | 'exact' | 'shares';
+export type SplitMethod = 'equal' | 'exact' | 'shares' | 'itemized';
 
 export interface ExpenseShare {
   memberId: string;
@@ -44,6 +44,8 @@ export interface Expense {
   paidBy: string;
   splitMethod: SplitMethod;
   shares: ExpenseShare[];
+  /** Line items, add-ons and charges for itemized expenses. */
+  receipt?: import('./receipt').Receipt;
   createdAt: string;
 }
 

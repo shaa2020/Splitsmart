@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, Text } from '@/components/ui';
 import { formatMoney, type Expense, type Group, type Settlement } from '@/domain';
@@ -19,9 +20,13 @@ export function ExpenseRow({ expense, group, showGroup }: { expense: Expense; gr
   const myImpact = (iPaid ? expense.amount : 0) - myShare;
 
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${expense.description}, ${formatMoney(expense.amount, expense.currency)}, paid by ${payer}`}>
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+      onPress={() => router.push({ pathname: '/groups/[groupId]/expenses/[expenseId]', params: { groupId: group.id, expenseId: expense.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${expense.description}, ${formatMoney(expense.amount, expense.currency)}, paid by ${payer}. Open details`}>
       <View style={[styles.icon, { backgroundColor: colors.surfaceMuted }]}>
-        <Icon name="receipt-outline" size={18} color={colors.textMuted} />
+        <Icon name={expense.receipt ? 'list-outline' : 'receipt-outline'} size={18} color={colors.textMuted} />
       </View>
       <View style={styles.body}>
         <Text variant="callout" numberOfLines={1}>
@@ -29,7 +34,8 @@ export function ExpenseRow({ expense, group, showGroup }: { expense: Expense; gr
         </Text>
         <Text variant="caption" tone="subtle" numberOfLines={1}>
           {showGroup ? `${group.emoji} ${group.name} · ` : ''}
-          {payer} paid {formatMoney(expense.amount, expense.currency)} · {formatRelativeDay(expense.createdAt)}
+          {payer} paid {formatMoney(expense.amount, expense.currency)}
+          {expense.receipt ? ` · ${expense.receipt.items.length} items` : ''} · {formatRelativeDay(expense.createdAt)}
         </Text>
       </View>
       <View style={styles.amount}>
@@ -48,7 +54,7 @@ export function ExpenseRow({ expense, group, showGroup }: { expense: Expense; gr
           </>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 

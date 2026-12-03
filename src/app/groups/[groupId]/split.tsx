@@ -17,6 +17,7 @@ export default function SplitBillScreen() {
 
 function SplitBillForm({ groupId, members, currency }: { groupId: string; members: Member[]; currency: string }) {
   const { addExpense } = useGroups();
+  const { colors } = useTheme();
   const [values, setValues] = useState<SplitFormValues>(() => initialSplitValues(members, CURRENT_USER_ID));
   const [submitted, setSubmitted] = useState(false);
   const preview = useMemo(() => computeSplitPreview(values, members, currency), [values, members, currency]);
@@ -70,6 +71,19 @@ function SplitBillForm({ groupId, members, currency }: { groupId: string; member
           <Button label="Save expense" icon="checkmark" size="lg" onPress={save} testID="save-expense" />
         </View>
       }>
+      <Card padding="md" onPress={() => router.replace({ pathname: '/groups/[groupId]/receipt', params: { groupId } })} accessibilityLabel="Have a receipt? Split it item by item">
+        <View style={styles.receiptLink}>
+          <Icon name="receipt-outline" size={20} color={colors.onAccentSoft} />
+          <View style={styles.flex}>
+            <Text variant="captionStrong">Have a receipt with several dishes?</Text>
+            <Text variant="caption" tone="muted">
+              Split it item by item, including add-ons
+            </Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={colors.textSubtle} />
+        </View>
+      </Card>
+
       <View style={styles.section}>
         <TextField
           label="Amount"
@@ -259,6 +273,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  receiptLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, minHeight: 56 },
   checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   exactField: { width: 110, borderWidth: 1, borderRadius: radii.sm, paddingHorizontal: spacing.md },

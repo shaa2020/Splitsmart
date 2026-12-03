@@ -13,3 +13,4 @@ export * from './SegmentedControl';
 export * from './Text';
 export * from './TextField';
 export * from './HeaderClose';
+export * from './CompactInput';

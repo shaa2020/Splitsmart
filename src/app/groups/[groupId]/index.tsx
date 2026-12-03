@@ -110,6 +110,13 @@ function GroupHero({ details }: { details: GroupDetails }) {
         <Button label="Add expense" icon="add" variant="accent" style={styles.flex} onPress={() => router.push({ pathname: '/groups/[groupId]/split', params })} testID="add-expense" />
         <Button label="Settle up" icon="swap-horizontal" variant="onHero" style={styles.flex} onPress={() => router.push({ pathname: '/groups/[groupId]/settle', params })} />
       </View>
+      <Button
+        label="Split a receipt by items"
+        icon="receipt-outline"
+        variant="onHero"
+        onPress={() => router.push({ pathname: '/groups/[groupId]/receipt', params })}
+        testID="itemize-bill"
+      />
     </Card>
   );
 }
@@ -266,7 +273,7 @@ const styles = StyleSheet.create({
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   alignEnd: { alignItems: 'flex-end' },
   center: { alignSelf: 'center' },
-  hero: { gap: spacing.xl },
+  hero: { gap: spacing.lg },
   heroGlow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -80, bottom: -120, backgroundColor: palette.green[500], opacity: 0.14 },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroStats: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.lg },

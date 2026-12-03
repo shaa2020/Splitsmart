@@ -39,7 +39,14 @@
           "imageWidth": 76
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SplitSmart uses your photos so you can attach a receipt to a bill.",
+          "cameraPermission": "SplitSmart uses the camera so you can photograph a receipt."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

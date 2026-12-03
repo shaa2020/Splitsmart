@@ -1,4 +1,4 @@
-import type { CurrencyCode, Expense, ExpenseShare, Group, Member, Settlement, SplitMethod } from '@/domain';
+import type { CurrencyCode, Expense, ExpenseShare, Group, Member, Receipt, Settlement, SplitMethod } from '@/domain';
 import { createId, createInviteCode } from '@/lib/ids';
 
 export const CURRENT_USER_ID = 'me';
@@ -27,6 +27,7 @@ export interface AddExpenseInput {
   paidBy: string;
   splitMethod: SplitMethod;
   shares: ExpenseShare[];
+  receipt?: Receipt;
 }
 
 export interface RecordSettlementInput {
@@ -114,6 +115,7 @@ export function buildExpense(input: AddExpenseInput, group: Group, now = new Dat
     paidBy: input.paidBy,
     splitMethod: input.splitMethod,
     shares: input.shares.filter((s) => s.amount > 0),
+    ...(input.receipt ? { receipt: input.receipt } : {}),
     createdAt: now.toISOString(),
   };
 }

@@ -86,3 +86,10 @@ export function toInputString(amount: MinorUnits, currency: CurrencyCode): strin
   const { decimals } = getCurrency(currency);
   return (amount / 10 ** decimals).toFixed(decimals);
 }
+
+/** Like `parseAmount`, but empty input or zero is accepted as 0. Returns null if invalid. */
+export function parseAmountOrZero(input: string | undefined, currency: CurrencyCode): MinorUnits | null {
+  const t = (input ?? '').trim();
+  if (!t || /^0+([.,]0*)?$/.test(t)) return 0;
+  return parseAmount(t, currency);
+}

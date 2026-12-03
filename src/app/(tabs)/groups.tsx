@@ -11,6 +11,7 @@ const intents = {
   split: { title: 'Choose a group to split a bill in', pathname: '/groups/[groupId]/split' },
   settle: { title: 'Choose a group to settle up', pathname: '/groups/[groupId]/settle' },
   invite: { title: 'Choose a group to invite people to', pathname: '/groups/[groupId]/invite' },
+  receipt: { title: 'Choose a group for this bill', pathname: '/groups/[groupId]/receipt' },
 } as const;
 
 type Intent = keyof typeof intents;

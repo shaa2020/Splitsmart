@@ -1,4 +1,4 @@
-import { splitEqually, splitByShares } from '@/domain';
+import { computeReceiptSplit, NO_ADJUSTMENT, splitByShares, splitEqually, type Receipt } from '@/domain';
 
 import { buildExpense, buildGroup, buildSettlement, type GroupsState } from './state';
 
@@ -42,6 +42,37 @@ export function buildSampleData(now = new Date()): Pick<GroupsState, 'groups' | 
       day(1),
     ),
   ];
+  const burgerBar: Receipt = {
+    items: [
+      {
+        id: 'smp_fries',
+        name: 'Truffle fries',
+        quantity: 1,
+        unitPrice: 650,
+        addOns: [
+          { id: 'smp_mayo', name: 'Truffle mayo', price: 150 },
+          { id: 'smp_cheese', name: 'Extra cheese', price: 200 },
+        ],
+        claimedBy: [me, ana],
+      },
+      { id: 'smp_burger', name: 'Smash burger', quantity: 2, unitPrice: 1250, addOns: [], claimedBy: [me, rafi] },
+      { id: 'smp_veg', name: 'Veggie burger', quantity: 1, unitPrice: 1150, addOns: [{ id: 'smp_avo', name: 'Add avocado', price: 250 }], claimedBy: [mei] },
+      { id: 'smp_lemonade', name: 'Lemonade', quantity: 4, unitPrice: 350, addOns: [], claimedBy: [me, ana, rafi, mei] },
+    ],
+    tax: NO_ADJUSTMENT,
+    serviceCharge: { mode: 'percent', basisPoints: 1000 },
+    tip: NO_ADJUSTMENT,
+    discount: NO_ADJUSTMENT,
+  };
+  const burgerSplit = computeReceiptSplit(burgerBar, group.members.map((m) => m.id));
+  expenses.push(
+    buildExpense(
+      { groupId: group.id, description: 'Burger bar', amount: burgerSplit.total, paidBy: ana, splitMethod: 'itemized', shares: burgerSplit.shares, receipt: burgerBar },
+      group,
+      day(0.8),
+    ),
+  );
+
   const settlements = [buildSettlement({ groupId: group.id, fromMemberId: mei, toMemberId: me, amount: 5000 }, group, day(0.5))];
 
   return { groups: [group], expenses: expenses.reverse(), settlements };

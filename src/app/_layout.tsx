@@ -80,7 +80,9 @@ function AppNavigator() {
         <Stack.Screen name="groups/new" options={{ title: 'New group', presentation: 'modal', headerLeft: () => <HeaderClose /> }} />
         <Stack.Screen name="groups/[groupId]/index" options={{ title: 'Group' }} />
         <Stack.Screen name="groups/[groupId]/split" options={{ title: 'Split a bill', presentation: 'modal', headerLeft: () => <HeaderClose /> }} />
+        <Stack.Screen name="groups/[groupId]/receipt" options={{ title: 'Split by items', presentation: 'modal', headerLeft: () => <HeaderClose /> }} />
         <Stack.Screen name="groups/[groupId]/settle" options={{ title: 'Settle up' }} />
+        <Stack.Screen name="groups/[groupId]/expenses/[expenseId]" options={{ title: 'Expense' }} />
         <Stack.Screen name="groups/[groupId]/invite" options={{ title: 'Invite friends' }} />
         <Stack.Screen name="join/[code]" options={{ title: 'Join group' }} />
       </Stack>

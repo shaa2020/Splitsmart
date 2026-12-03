@@ -7,6 +7,7 @@ import CreateGroupScreen from '@/app/groups/new';
 import GroupDetailsScreen from '@/app/groups/[groupId]/index';
 import SplitBillScreen from '@/app/groups/[groupId]/split';
 import SettleUpScreen from '@/app/groups/[groupId]/settle';
+import ReceiptScreen from '@/app/groups/[groupId]/receipt';
 import { GroupsProvider } from '@/features/groups';
 import { ThemeProvider } from '@/theme';
 
@@ -28,6 +29,7 @@ const routes = {
   'groups/[groupId]/index': GroupDetailsScreen,
   'groups/[groupId]/split': SplitBillScreen,
   'groups/[groupId]/settle': SettleUpScreen,
+  'groups/[groupId]/receipt': ReceiptScreen,
 };
 
 describe('core flow', () => {
@@ -74,5 +76,46 @@ describe('core flow', () => {
     await fireEvent.press(await screen.findByTestId('save-expense'));
     expect(await screen.findByText('Enter the bill amount')).toBeOnTheScreen();
     expect(screen.getByText('Add a short description')).toBeOnTheScreen();
+  });
+
+  it('splits a receipt by items, charging add-ons to whoever had the dish', async () => {
+    await renderRouter(routes, { initialUrl: '/groups/new' });
+    await fireEvent.changeText(await screen.findByTestId('group-name-input'), 'Burger night');
+    await fireEvent.changeText(screen.getByTestId('member-name-input'), 'Ana');
+    await fireEvent.press(screen.getByTestId('add-member'));
+    await fireEvent.press(screen.getByTestId('create-group-submit'));
+    await fireEvent.press(await screen.findByTestId('itemize-bill'));
+
+    // Step 1: items. Truffle fries 6.00 + mayo 1.50 + extra cheese 2.00, burger 14.00
+    await fireEvent.changeText(await screen.findByTestId('receipt-description'), 'Burger Bar');
+    await fireEvent.changeText(screen.getByTestId('item-name-0'), 'Truffle fries');
+    await fireEvent.changeText(screen.getByTestId('item-price-0'), '6.00');
+    await fireEvent.press(screen.getByTestId('add-addon-0'));
+    await fireEvent.changeText(screen.getByTestId('addon-name-0-0'), 'Mayo');
+    await fireEvent.changeText(screen.getByTestId('addon-price-0-0'), '1.50');
+    await fireEvent.press(screen.getByTestId('add-addon-0'));
+    await fireEvent.changeText(screen.getByTestId('addon-name-0-1'), 'Extra cheese');
+    await fireEvent.changeText(screen.getByTestId('addon-price-0-1'), '2');
+    await fireEvent.press(screen.getByTestId('add-item'));
+    await fireEvent.changeText(screen.getByTestId('item-name-1'), 'Burger');
+    await fireEvent.changeText(screen.getByTestId('item-price-1'), '14');
+    expect(screen.getByTestId('receipt-total')).toHaveTextContent('$23.50');
+    await fireEvent.press(screen.getByTestId('receipt-next'));
+
+    // Step 2: nothing claimed yet, so saving is blocked
+    expect(await screen.findByTestId('receipt-save')).toBeDisabled();
+    const [fries, burger] = screen.getAllByTestId(/^claim-/);
+    await fireEvent.press(fries); // "You" is choosing by default
+    const ana = screen.getAllByTestId(/^chooser-/)[1];
+    await fireEvent.press(ana);
+    await fireEvent.press(burger);
+    expect(screen.getByTestId('person-total-me')).toHaveTextContent(/Items \$9\.50/);
+    expect(screen.getAllByText('$14.00').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByTestId('receipt-save'));
+
+    // Back on the group: you paid 23.50 and had 9.50, so Ana owes you 14.00
+    expect(await screen.findByText('Burger Bar')).toBeOnTheScreen();
+    expect(screen.getByText("You're owed")).toBeOnTheScreen();
+    expect(screen.getAllByText('$14.00').length).toBeGreaterThan(0);
   });
 });

@@ -1,4 +1,4 @@
-import { parseAmount, splitByShares, splitEqually, type CurrencyCode, type ExpenseShare, type Member, type SplitMethod } from '@/domain';
+import { parseAmount, parseAmountOrZero, splitByShares, splitEqually, type CurrencyCode, type ExpenseShare, type Member, type SplitMethod } from '@/domain';
 
 export interface SplitFormValues {
   description: string;
@@ -39,13 +39,6 @@ export function initialSplitValues(members: Member[], currentUserId: string): Sp
   };
 }
 
-/** Empty or zero counts as 0; otherwise must be a valid amount. Returns null if invalid. */
-function parseOptional(text: string | undefined, currency: CurrencyCode): number | null {
-  const t = (text ?? '').trim();
-  if (!t || /^0+([.,]0*)?$/.test(t)) return 0;
-  return parseAmount(t, currency);
-}
-
 export function computeSplitPreview(values: SplitFormValues, members: Member[], currency: CurrencyCode): SplitPreview {
   const errors: SplitPreview['errors'] = {};
   const amount = parseAmount(values.amountText, currency);
@@ -68,7 +61,7 @@ export function computeSplitPreview(values: SplitFormValues, members: Member[], 
     const exactErrors: Record<string, string> = {};
     let sum = 0;
     for (const memberId of memberOrder) {
-      const parsed = parseOptional(values.exact[memberId], currency);
+      const parsed = parseAmountOrZero(values.exact[memberId], currency);
       if (parsed === null) exactErrors[memberId] = 'Invalid amount';
       else if (parsed > 0) {
         sum += parsed;

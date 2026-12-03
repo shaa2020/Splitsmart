@@ -17,6 +17,9 @@ React Native, Expo (SDK 58), TypeScript and Expo Router.
 | Create group: name, icon, currency (15 currencies), people | ✅ Working |
 | Group details: activity, per-member balances, members, delete group | ✅ Working |
 | Split a bill: equally, exact amounts, or by shares; validation; rounding-safe | ✅ Working |
+| Split by items: receipt photo, dishes with nested add-ons (e.g. fries → mayo, extra cheese), tax / service / tip / discount, printed-total check, each person taps what they had | ✅ Working (pass-the-phone; photo is a reference only) |
+| Automatic receipt reading (photo → items) | ❌ Not built — needs a server-side AI/OCR service |
+| Expense detail with full itemised bill | ✅ Working |
 | Settle up: fewest-payments suggestions, record full or partial payments | ✅ Working (manual records) |
 | QR invite: QR code, invite code, share / copy link | ⚠️ Generates links; **accepting invites needs the backend** |
 | Light / dark / system theme, responsive phone → desktop layouts | ✅ Working |
@@ -130,8 +133,11 @@ Premium fintech look: white and deep-navy surfaces with green accents.
 - Domain tests for parsing/formatting money, equal and share splits, balances
   and settlement suggestions.
 - Store and selector tests (validation, cascading deletes, per-currency totals).
-- An end-to-end navigation test with Expo Router's testing library: create a
-  group → split a bill → record the settlement.
+- Receipt splitting: add-ons follow their dish, shared dishes, proportional
+  tax/service/tip/discount, rounding always sums to the total.
+- End-to-end navigation tests with Expo Router's testing library: create a
+  group → split a bill → record the settlement, and an itemised bill with
+  add-ons claimed by different people.
 
 ## Roadmap (next phases)
 
@@ -153,5 +159,9 @@ Premium fintech look: white and deep-navy surfaces with green accents.
 | Home | Group | Split a bill | Settle up | QR invite |
 | --- | --- | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Group](docs/screenshots/group.png) | ![Split](docs/screenshots/split.png) | ![Settle](docs/screenshots/settle.png) | ![Invite](docs/screenshots/invite.png) |
+
+| Items & add-ons | Who had what | Saved bill |
+| --- | --- | --- |
+| ![Receipt items](docs/screenshots/receipt-items.png) | ![Assign items](docs/screenshots/receipt-assign.png) | ![Bill detail](docs/screenshots/receipt-detail.png) |
 
 Dark mode and desktop: [group (dark)](docs/screenshots/group-dark.png) · [desktop dashboard](docs/screenshots/desktop-home.png)

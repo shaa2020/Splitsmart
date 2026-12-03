@@ -74,15 +74,17 @@ describe('selectors', () => {
     const state = { ...initialState, ...buildSampleData(new Date('2026-06-10T12:00:00Z')) };
     const [summary] = selectGroupSummaries(state);
     // You paid 480.00, your shares: 120.00 + 34.13 + 24.00 = 178.13; Mei paid you 50.00.
-    expect(summary.myBalance).toBe(48000 - 12000 - 3413 - 2400 - 5000);
-    expect(summary.totalSpent).toBe(48000 + 13650 + 9600);
+    // Burger bar (itemized, Ana paid 69.30): your items 5.00 fries + 12.50 burgers + 3.50 lemonade
+    // = 21.00, plus your share of the 10% service charge 2.10 = 23.10.
+    expect(summary.myBalance).toBe(48000 - 12000 - 3413 - 2400 - 5000 - 2310);
+    expect(summary.totalSpent).toBe(48000 + 13650 + 9600 + 6930);
 
     const totals = selectCurrencyTotals([summary]);
     expect(totals).toEqual([{ currency: 'EUR', owedToMe: summary.myBalance, iOwe: 0, net: summary.myBalance }]);
 
     const activity = selectRecentActivity(state);
     expect(activity[0].kind).toBe('settlement');
-    expect(activity).toHaveLength(4);
+    expect(activity).toHaveLength(5);
   });
 
   it('never adds amounts across currencies', () => {

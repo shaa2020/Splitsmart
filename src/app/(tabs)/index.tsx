@@ -18,7 +18,7 @@ import { useResponsive } from '@/hooks/useResponsive';
 import { greetingFor } from '@/lib/dates';
 import { palette, radii, spacing, useTheme } from '@/theme';
 
-type GroupIntent = 'split' | 'settle' | 'invite';
+type GroupIntent = 'split' | 'settle' | 'receipt';
 
 export default function HomeScreen() {
   const { state, loadSampleGroup } = useGroups();
@@ -33,7 +33,7 @@ export default function HomeScreen() {
     if (!hasGroups) return router.push('/groups/new');
     if (summaries.length === 1) {
       const groupId = summaries[0].group.id;
-      const pathname = intent === 'split' ? '/groups/[groupId]/split' : intent === 'settle' ? '/groups/[groupId]/settle' : '/groups/[groupId]/invite';
+      const pathname = intent === 'split' ? '/groups/[groupId]/split' : intent === 'settle' ? '/groups/[groupId]/settle' : '/groups/[groupId]/receipt';
       return router.push({ pathname, params: { groupId } });
     }
     router.push({ pathname: '/groups', params: { intent } });
@@ -58,7 +58,7 @@ export default function HomeScreen() {
       <View style={[styles.actions, isTablet && styles.actionsWide]}>
         <QuickAction icon="add-circle" label="New group" onPress={() => router.push('/groups/new')} />
         <QuickAction icon="receipt" label="Split a bill" onPress={() => startGroupAction('split')} />
-        <QuickAction icon="qr-code" label="Invite" onPress={() => startGroupAction('invite')} />
+        <QuickAction icon="list" label="Itemize bill" onPress={() => startGroupAction('receipt')} />
         <QuickAction icon="swap-horizontal" label="Settle up" onPress={() => startGroupAction('settle')} />
       </View>
 
