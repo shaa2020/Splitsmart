@@ -41,10 +41,12 @@ npm start          # then scan the QR code with Expo Go (Android / iOS)
 - **See every check result:** GitHub → *Actions* tab. Each push runs typecheck,
   lint, tests and a production web build. The built website is downloadable as
   the `splitsmart-web` artifact on each run.
-- **Try the app:** the `dist/` web build is a static single-page app and can be
-  hosted on any static host (Vercel, Netlify, GitHub Pages, Cloudflare Pages).
-  Point the host at `npm run build:web` with output directory `dist`, and
-  configure a fallback to `index.html` for client-side routes.
+- **Try the app on Vercel:** `vercel.json` is included (build `npm run build:web`,
+  output `dist`, fallback to `index.html` so refreshing any page works).
+  In Vercel: *Add New → Project → import this repo → Deploy*, then add these
+  environment variables (Production and Preview) and redeploy:
+  `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
+  `EXPO_PUBLIC_APP_URL` (your Vercel URL, used in QR invite links).
 - **Native builds:** use EAS in the cloud — no Mac or Android Studio required:
   `npx eas-cli@latest build --profile preview --platform android`.
 
