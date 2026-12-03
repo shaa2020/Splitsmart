@@ -46,17 +46,22 @@ jobs:
 
       - name: Load public app config
         run: |
-          if curl -fsSL "$APP_URL/app-config.json" -o app-config.json; then
-            node -e '
-              const c = require("./app-config.json");
-              const ok = (k) => typeof c[k] === "string" && c[k].length > 0;
-              if (ok("EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY") && !c.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_")) process.exit(1);
-              for (const [k, v] of Object.entries(c)) if (k.startsWith("EXPO_PUBLIC_")) console.log(k + "=" + v);
-            ' >> "$GITHUB_ENV"
-            echo "Loaded the public app config from $APP_URL"
-          else
-            echo "::warning::No app-config.json at $APP_URL — the APK will run in device-only mode."
-          fi
+          # A push deploys the website at the same time, so wait up to ~8 minutes for it.
+          for i in $(seq 1 32); do
+            if curl -fsSL "$APP_URL/app-config.json" -o app-config.json 2>/dev/null \
+              && node -e 'const c=require("./app-config.json"); if (!c.EXPO_PUBLIC_SUPABASE_URL) process.exit(1)' 2>/dev/null; then
+              node -e '
+                const c = require("./app-config.json");
+                const key = c.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
+                if (key && !key.startsWith("sb_publishable_")) { console.error("Not a publishable key"); process.exit(1); }
+                for (const [k, v] of Object.entries(c)) if (k.startsWith("EXPO_PUBLIC_")) console.log(k + "=" + v);
+              ' >> "$GITHUB_ENV"
+              echo "Loaded the public app config from $APP_URL"
+              exit 0
+            fi
+            echo "Waiting for $APP_URL/app-config.json ($i)…"; sleep 15
+          done
+          echo "::warning::No app-config.json at $APP_URL — the APK will run in device-only mode."
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install

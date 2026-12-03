@@ -21,7 +21,7 @@ jobs:
         run: |
           curl -fsSL https://ai-gateway.vercel.sh/v1/models \
             | jq -r '.data[] | select((.type // "language") == "language") | select(((.tags // []) | index("vision")) or ((.input_modalities // []) | index("image"))) | select(.id | test("^(google|anthropic|openai)/")) | "\(.id)  in=\(.pricing.input // "?") out=\(.pricing.output // "?")"' \
-            | sort | tail -n 60
+            | grep -E "^(google|anthropic)/|mini|nano" | sort
 
       - name: Wait for the deployed scan function
         run: |
