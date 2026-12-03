@@ -1,7 +1,18 @@
-import type { CurrencyCode, Expense, ExpenseShare, Group, Member, Receipt, Settlement, SplitMethod } from '@/domain';
+import { receiptShares, type CurrencyCode, type Expense, type ExpenseShare, type Group, type Member, type Receipt, type Settlement, type SplitMethod } from '@/domain';
 import { createId, createInviteCode } from '@/lib/ids';
 
 export const CURRENT_USER_ID = 'me';
+
+/** The member who is using this device ("me" locally, their own member id in online groups). */
+export function currentMemberId(group: Group): string {
+  return group.members.find((m) => m.isCurrentUser)?.id ?? CURRENT_USER_ID;
+}
+
+export interface GroupBundle {
+  group: Group;
+  expenses: Expense[];
+  settlements: Settlement[];
+}
 export const STATE_VERSION = 1;
 
 export interface GroupsState {
@@ -45,7 +56,12 @@ export type GroupsAction =
   | { type: 'deleteExpense'; expenseId: string }
   | { type: 'recordSettlement'; settlement: Settlement }
   | { type: 'deleteGroup'; groupId: string }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  /** Replace every online group with what the server returned. */
+  | { type: 'replaceRemote'; bundles: GroupBundle[] }
+  /** Insert or replace one group with all its bills and payments. `replaceGroupId` swaps out a different id (local → online). */
+  | { type: 'upsertBundle'; bundle: GroupBundle; replaceGroupId?: string }
+  | { type: 'setClaim'; expenseId: string; itemId: string; memberId: string; claimed: boolean };
 
 export function groupsReducer(state: GroupsState, action: GroupsAction): GroupsState {
   switch (action.type) {
@@ -75,9 +91,60 @@ export function groupsReducer(state: GroupsState, action: GroupsAction): GroupsS
       };
     case 'reset':
       return initialState;
+    case 'replaceRemote': {
+      const remoteIds = new Set(state.groups.filter((g) => g.remote).map((g) => g.id));
+      return mergeBundles(dropGroups(state, remoteIds), action.bundles);
+    }
+    case 'upsertBundle': {
+      const ids = new Set([action.bundle.group.id, ...(action.replaceGroupId ? [action.replaceGroupId] : [])]);
+      const position = state.groups.findIndex((g) => ids.has(g.id));
+      const next = mergeBundles(dropGroups(state, ids), [action.bundle]);
+      if (position <= 0) return next;
+      // Keep the group where it was in the list.
+      const [group, ...rest] = next.groups;
+      return { ...next, groups: [...rest.slice(0, position), group, ...rest.slice(position)] };
+    }
+    case 'setClaim':
+      return {
+        ...state,
+        expenses: state.expenses.map((e) => {
+          if (e.id !== action.expenseId || !e.receipt) return e;
+          const group = state.groups.find((g) => g.id === e.groupId);
+          if (!group) return e;
+          const receipt = {
+            ...e.receipt,
+            items: e.receipt.items.map((item) => {
+              if (item.id !== action.itemId) return item;
+              const others = item.claimedBy.filter((id) => id !== action.memberId);
+              const claimedBy = action.claimed ? [...others, action.memberId] : others;
+              const order = group.members.map((m) => m.id);
+              return { ...item, claimedBy: order.filter((id) => claimedBy.includes(id)) };
+            }),
+          };
+          return { ...e, receipt, shares: receiptShares(receipt, group.members.map((m) => m.id), e.paidBy) };
+        }),
+      };
     default:
       return state;
   }
+}
+
+function dropGroups(state: GroupsState, ids: Set<string>): GroupsState {
+  return {
+    ...state,
+    groups: state.groups.filter((g) => !ids.has(g.id)),
+    expenses: state.expenses.filter((e) => !ids.has(e.groupId)),
+    settlements: state.settlements.filter((s) => !ids.has(s.groupId)),
+  };
+}
+
+function mergeBundles(state: GroupsState, bundles: GroupBundle[]): GroupsState {
+  return {
+    ...state,
+    groups: [...bundles.map((b) => b.group), ...state.groups],
+    expenses: [...bundles.flatMap((b) => b.expenses), ...state.expenses],
+    settlements: [...bundles.flatMap((b) => b.settlements), ...state.settlements],
+  };
 }
 
 export function buildGroup(input: CreateGroupInput, now = new Date()): Group {

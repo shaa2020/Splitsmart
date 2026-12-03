@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Avatar, Badge, Banner, Button, Card, Screen, SegmentedControl, Text } from '@/components/ui';
+import { Avatar, Badge, Banner, Button, Card, Screen, SegmentedControl, Text, TextField } from '@/components/ui';
 import { useGroups } from '@/features/groups';
 import { useResponsive } from '@/hooks/useResponsive';
 import { getBackendStatus } from '@/lib/supabase';
@@ -10,7 +10,10 @@ import { spacing, useThemeContext, type ThemePreference } from '@/theme';
 
 export default function AccountScreen() {
   const { preference, setPreference } = useThemeContext();
-  const { state, resetAll, storageError } = useGroups();
+  const { state, resetAll, storageError, online, setDisplayName } = useGroups();
+  const [nameDraft, setNameDraft] = useState(online.displayName);
+  const onlineGroups = state.groups.filter((g) => g.remote).length;
+  const shownName = online.displayName || 'You';
   const { isTablet } = useResponsive();
   const [confirmReset, setConfirmReset] = useState(false);
   const backend = getBackendStatus();
@@ -23,11 +26,13 @@ export default function AccountScreen() {
 
       <Card>
         <View style={styles.profile}>
-          <Avatar name="You" seed="me" size={56} />
+          <Avatar name={shownName} seed="me" size={56} />
           <View style={styles.flex}>
-            <Text variant="title3">You</Text>
+            <Text variant="title3">{shownName}</Text>
             <Text variant="caption" tone="muted">
-              Not signed in · data is stored on this device only
+              {online.userId
+                ? `Guest account on this device · ${onlineGroups} shared group${onlineGroups === 1 ? '' : 's'}`
+                : 'No account needed · groups you keep on this device stay here'}
             </Text>
           </View>
         </View>
@@ -53,6 +58,24 @@ export default function AccountScreen() {
         <Text variant="overline" tone="subtle">
           Sync & accounts
         </Text>
+        {online.available ? (
+          <Card padding="lg" style={styles.statusCard}>
+            <TextField
+              label="Your name in new shared groups"
+              placeholder="How friends know you"
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              onBlur={() => setDisplayName(nameDraft)}
+              onSubmitEditing={() => setDisplayName(nameDraft)}
+              maxLength={40}
+              hint="Used when you create or join a group. Your name in existing groups doesn't change."
+            />
+            <Text variant="caption" tone="subtle">
+              Shared groups belong to a guest account saved in this app. If you clear the app&apos;s data or switch phones you lose access to them — another member can add you again with the QR code.
+            </Text>
+          </Card>
+        ) : null}
+        {online.error ? <Banner tone="warning" icon="cloud-offline-outline" title="Couldn't refresh shared groups" message={online.error} /> : null}
         <Card padding="lg" style={styles.statusCard}>
           <View style={styles.statusRow}>
             <Text variant="bodyStrong">Supabase backend</Text>
@@ -66,7 +89,7 @@ export default function AccountScreen() {
           </View>
           <Text variant="caption" tone="muted">
             {backend.state === 'configured'
-              ? 'Connection details are present. Sign-in and sync are not implemented yet, so the app still uses on-device data.'
+              ? 'Connected. Shared groups, QR joining and picking your own items are live; device-only groups stay on this phone.'
               : backend.state === 'unsafe-key'
                 ? 'A secret key was provided. It has been ignored — use the publishable key instead and rotate the secret key in Supabase.'
                 : `Add ${backend.missing.join(' and ')} to your environment to prepare for sign-in and sync. See the README.`}
@@ -75,7 +98,7 @@ export default function AccountScreen() {
         <Banner
           tone="info"
           title="Coming next"
-          message="Sign-in, syncing groups across devices, accepting invites and currency conversion arrive in upcoming phases."
+          message="Email sign-in (to keep your groups when you change phones) and currency conversion arrive in upcoming phases."
         />
       </View>
 

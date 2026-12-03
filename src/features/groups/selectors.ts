@@ -1,6 +1,6 @@
 import { computeBalances, type CurrencyCode, type Expense, type Group, type Settlement } from '@/domain';
 
-import { CURRENT_USER_ID, type GroupsState } from './state';
+import { currentMemberId, type GroupsState } from './state';
 
 export interface GroupSummary {
   group: Group;
@@ -29,7 +29,7 @@ export function selectGroupSummaries(state: GroupsState): GroupSummary[] {
       const timestamps = [group.createdAt, ...expenses.map((e) => e.createdAt), ...settlements.map((s) => s.createdAt)];
       return {
         group,
-        myBalance: balances[CURRENT_USER_ID] ?? 0,
+        myBalance: balances[currentMemberId(group)] ?? 0,
         totalSpent: expenses.reduce((sum, e) => sum + e.amount, 0),
         lastActivityAt: timestamps.sort().at(-1) ?? group.createdAt,
       };

@@ -2,18 +2,55 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Text } from '@/components/ui';
+import { Banner, Button, Card, Text } from '@/components/ui';
+import type { CurrencyCode } from '@/domain';
 import { radii, spacing, useTheme } from '@/theme';
 
+import { canScanReceipts, scanReceipt, type ScannedReceipt } from '../scan';
+
+export interface ReceiptPhotoValue {
+  uri: string;
+  width: number;
+  height: number;
+}
+
+interface ReceiptPhotoProps {
+  photo: ReceiptPhotoValue | null;
+  onChange: (photo: ReceiptPhotoValue | null) => void;
+  currency: CurrencyCode;
+  /** Called with the items read from the photo. */
+  onScanned: (scan: ScannedReceipt) => void;
+}
+
 /**
- * Attach a photo of the paper bill to read from while entering items.
- * The photo stays on screen only; automatic reading is not implemented yet.
+ * Take or choose a photo of the bill. When the scan service is available the
+ * items are read automatically; the photo itself is never saved.
  */
-export function ReceiptPhoto({ uri, onChange }: { uri: string | null; onChange: (uri: string | null) => void }) {
+export function ReceiptPhoto({ photo, onChange, currency, onScanned }: ReceiptPhotoProps) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [found, setFound] = useState<number | null>(null);
   const canUseCamera = Platform.OS !== 'web';
+  const canScan = canScanReceipts();
+  const uri = photo?.uri ?? null;
+
+  const scan = async (value: ReceiptPhotoValue) => {
+    setScanning(true);
+    setError(null);
+    setFound(null);
+    try {
+      const result = await scanReceipt(value, currency);
+      onScanned(result);
+      setFound(result.items.length);
+      setExpanded(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Reading the receipt failed.');
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const pick = async (source: 'camera' | 'library') => {
     setError(null);
@@ -27,9 +64,13 @@ export function ReceiptPhoto({ uri, onChange }: { uri: string | null; onChange: 
       }
       const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
       const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-      if (!result.canceled && result.assets[0]) {
-        onChange(result.assets[0].uri);
-        setExpanded(true);
+      const asset = !result.canceled ? result.assets[0] : undefined;
+      if (asset) {
+        const value = { uri: asset.uri, width: asset.width, height: asset.height };
+        onChange(value);
+        setFound(null);
+        if (canScan) await scan(value);
+        else setExpanded(true);
       }
     } catch {
       setError("Couldn't open the photo picker on this device.");
@@ -40,9 +81,13 @@ export function ReceiptPhoto({ uri, onChange }: { uri: string | null; onChange: 
     <Card padding="lg" style={styles.card}>
       <View style={styles.header}>
         <View style={styles.flex}>
-          <Text variant="bodyStrong">Receipt photo</Text>
+          <Text variant="bodyStrong">{canScan ? 'Scan the receipt' : 'Receipt photo'}</Text>
           <Text variant="caption" tone="muted">
-            {uri ? 'Use it as a reference while you enter the items.' : 'Snap the bill so it is easy to copy the items in.'}
+            {canScan
+              ? 'Take or upload a photo and SplitSmart fills in the items, add-ons and charges for you.'
+              : uri
+                ? 'Use it as a reference while you enter the items.'
+                : 'Snap the bill so it is easy to copy the items in.'}
           </Text>
         </View>
       </View>
@@ -61,15 +106,29 @@ export function ReceiptPhoto({ uri, onChange }: { uri: string | null; onChange: 
           <Button label={uri ? 'Retake' : 'Take photo'} icon="camera-outline" variant="secondary" size="sm" onPress={() => pick('camera')} />
         ) : null}
         <Button label={uri ? 'Change photo' : 'Choose photo'} icon="image-outline" variant="secondary" size="sm" onPress={() => pick('library')} />
+        {photo && canScan && !scanning ? (
+          <Button label="Read again" icon="scan-outline" variant="ghost" size="sm" onPress={() => scan(photo)} />
+        ) : null}
         {uri ? <Button label="Remove" variant="ghost" size="sm" onPress={() => onChange(null)} /> : null}
       </View>
+      {scanning ? <Banner tone="info" icon="scan-outline" title="Reading the receipt…" message="This usually takes 5–15 seconds." /> : null}
+      {found !== null ? (
+        <Banner
+          tone="positive"
+          icon="checkmark-circle-outline"
+          title={`Found ${found} item${found === 1 ? '' : 's'}`}
+          message="Check each line against the photo — tap it to enlarge — and fix anything that was misread."
+        />
+      ) : null}
       {error ? (
         <Text variant="caption" tone="negative">
           {error}
         </Text>
       ) : null}
       <Text variant="caption" tone="subtle">
-        Automatic reading of the photo isn&apos;t available yet — type the items below. The photo isn&apos;t saved with the expense.
+        {canScan
+          ? 'The photo is sent to an AI service to read it, then discarded — it isn’t saved with the bill. You can always type items in yourself.'
+          : 'Automatic reading isn’t available in this copy of the app — type the items below. The photo isn’t saved with the expense.'}
       </Text>
     </Card>
   );

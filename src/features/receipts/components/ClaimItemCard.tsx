@@ -11,11 +11,13 @@ interface ClaimItemCardProps {
   activeMemberId: string;
   shares: ExpenseShare[];
   onToggle: () => void;
-  onEveryone: () => void;
+  /** Omit to hide the "Everyone" shortcut (e.g. when you may only claim for yourself). */
+  onEveryone?: () => void;
+  disabled?: boolean;
 }
 
 /** One dish (with its add-ons). Tap to add/remove the active person. */
-export function ClaimItemCard({ item, currency, members, activeMemberId, shares, onToggle, onEveryone }: ClaimItemCardProps) {
+export function ClaimItemCard({ item, currency, members, activeMemberId, shares, onToggle, onEveryone, disabled }: ClaimItemCardProps) {
   const { colors } = useTheme();
   const mine = item.claimedBy.includes(activeMemberId);
   const unclaimed = item.claimedBy.length === 0;
@@ -26,8 +28,9 @@ export function ClaimItemCard({ item, currency, members, activeMemberId, shares,
   return (
     <Pressable
       onPress={onToggle}
+      disabled={disabled}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: mine }}
+      accessibilityState={{ checked: mine, disabled }}
       accessibilityLabel={`${item.quantity > 1 ? `${item.quantity} × ` : ''}${item.name}${item.addOns.length ? ` with ${item.addOns.map((a) => a.name).join(', ')}` : ''}, ${formatMoney(itemTotal(item), currency)}. ${mine ? `${activeName} had this` : `Tap if ${activeName} had this`}`}
       testID={`claim-${item.id}`}
       style={({ pressed }) => [
@@ -87,11 +90,13 @@ export function ClaimItemCard({ item, currency, members, activeMemberId, shares,
             </Text>
           </View>
         )}
-        <Pressable onPress={onEveryone} accessibilityRole="button" accessibilityLabel={`${item.name} was shared by everyone`} hitSlop={8}>
-          <Text variant="captionStrong" tone="accent">
-            Everyone
-          </Text>
-        </Pressable>
+        {onEveryone ? (
+          <Pressable onPress={onEveryone} accessibilityRole="button" accessibilityLabel={`${item.name} was shared by everyone`} hitSlop={8}>
+            <Text variant="captionStrong" tone="accent">
+              Everyone
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </Pressable>
   );

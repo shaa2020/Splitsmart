@@ -1,6 +1,7 @@
 export * from './GroupsProvider';
 export * from './selectors';
-export { CURRENT_USER_ID } from './state';
+export { CURRENT_USER_ID, currentMemberId } from './state';
+export type { GroupBundle } from './state';
 export type { AddExpenseInput, CreateGroupInput, GroupsState, RecordSettlementInput } from './state';
 export { describeMyBalance } from './components/balanceCopy';
 export { ExpenseRow, SettlementRow } from './components/ActivityRow';

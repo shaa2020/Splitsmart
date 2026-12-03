@@ -3,27 +3,29 @@
 An international bill-splitting app for Android, iOS and the web, built with
 React Native, Expo (SDK 58), TypeScript and Expo Router.
 
-> **Status: foundation (phase 1).** Everything you can do in the app works for
-> real but is stored **on the device only**. Accounts, sync, accepting invites
-> and currency conversion are not built yet, and the app says so where it
-> matters. SplitSmart never moves money: "Record a payment" is a note for your
-> group, not a transaction.
+> **Status: phase 2 — shared groups.** Groups can be **shared online**: friends
+> scan the group's QR code, type their name and join with no password (a guest
+> account kept in the app). Everyone sees the bills, taps the items they had on
+> their own phone and marks what they've paid. Device-only groups still work
+> with no backend. SplitSmart never moves money: "Mark as paid" records a payment
+> made outside the app.
 
 ## What works today
 
 | Area | Status |
 | --- | --- |
-| Home dashboard: net balance, owed / owe, quick actions, groups, recent activity | ✅ Working (device-local) |
-| Create group: name, icon, currency (15 currencies), people | ✅ Working |
-| Group details: activity, per-member balances, members, delete group | ✅ Working |
-| Split a bill: equally, exact amounts, or by shares; validation; rounding-safe | ✅ Working |
-| Split by items: receipt photo, dishes with nested add-ons (e.g. fries → mayo, extra cheese), tax / service / tip / discount, printed-total check, each person taps what they had | ✅ Working (pass-the-phone; photo is a reference only) |
-| Automatic receipt reading (photo → items) | ❌ Not built — needs a server-side AI/OCR service |
-| Expense detail with full itemised bill | ✅ Working |
-| Settle up: fewest-payments suggestions, record full or partial payments | ✅ Working (manual records) |
-| QR invite: QR code, invite code, share / copy link | ⚠️ Generates links; **accepting invites needs the backend** |
+| Home dashboard: net balance, owed / owe, quick actions, groups, recent activity | ✅ Working |
+| Create group: shared online or device-only; name, icon, currency (15), people | ✅ Working |
+| **Join by QR code**: scan → type your name, or tap it if the organiser already added you | ✅ Working (online groups) |
+| Group details: activity, balances, members (joined / not yet), live updates | ✅ Working |
+| Split a bill: equally, exact amounts, or by shares; rounding-safe | ✅ Working |
+| Split by items: dishes with nested add-ons (fries → mayo, extra cheese), tax / service / tip / discount, printed-total check | ✅ Working |
+| **Everyone picks their own items** on their phone; unpicked items stay with the payer until claimed | ✅ Working (online groups) |
+| **Scan a receipt**: photo → items, add-ons and charges filled in automatically, then checked by you | ✅ Working (needs the Vercel deployment; 30 scans per person per day) |
+| Settle up: fewest-payments suggestions, **Mark as paid** / record full or partial payments | ✅ Working (records only — no money moves) |
+| Put an existing device-only group online (keeps members, bills and payments) | ✅ Working |
 | Light / dark / system theme, responsive phone → desktop layouts | ✅ Working |
-| Supabase | ⚠️ Project configured and schema applied; **not connected to any screen yet** |
+| Email sign-in (keep groups when changing phones) | ❌ Not built — guest accounts live in the app's storage |
 | Currency conversion between groups | ❌ Not built — totals per currency are never added together |
 
 ## Run it
@@ -83,18 +85,34 @@ put a secret / service-role key, database password or payment secret in them
 (the app refuses to use a secret key if one is supplied by mistake). The
 Account tab shows whether Supabase is configured.
 
-### Supabase (schema live, app not using it yet)
+### Supabase (shared groups)
 
-- `src/lib/supabase.ts` creates a client only when both variables are set and
-  exposes `getBackendStatus()`. No screen reads or writes Supabase yet.
+- `src/lib/supabase.ts` creates a client only when both variables are set.
+  `src/features/online/api.ts` reads and writes shared groups; guests sign in
+  anonymously the first time they create or join a group. Anonymous sign-ins
+  are enabled in the project (Supabase limits them to 30 per hour per IP).
+- Joining uses `preview_invite` / `join_group` RPCs; bills are added with
+  `add_expense`; who-had-what lives in `receipt_claims` (you can claim for
+  yourself; whoever added the bill can assign anyone). Realtime pushes changes
+  to everyone's phone.
 - `supabase/migrations/` holds the schema (groups, members, expenses, shares,
-  settlements, invites) with Row Level Security. Both migrations have been
+  receipt claims, settlements, invites, scan log) with Row Level Security. All migrations have been
   **applied to the SplitSmart project** (`cgzodwmiwyhiykjhopzd`, eu-west-1) and
   recorded in its migration history, so `supabase db push` won't re-run them.
   Verified after applying: RLS on every table, signed-in users get only the
   operations their policies allow, anonymous users get nothing, and the Supabase
   security advisor reports no issues. Open items are listed at the top of the
   initial migration.
+
+### Receipt scanning
+
+`api/scan-receipt.ts` is a Vercel Function. It checks the caller's Supabase
+session, allows 30 scans per person per 24 hours (`SCAN_DAILY_LIMIT`), and sends
+the photo to a vision model through **Vercel AI Gateway** using the deployment's
+OIDC token, so no AI API key is stored anywhere. The model is set by the
+`AI_GATEWAY_MODEL` environment variable in Vercel. Usage is billed to the Vercel
+team's AI Gateway credits. Photos are resized on the phone, sent once, and not
+stored. *Actions → Receipt scan smoke test* checks the live scanner end to end.
 
 ## Project structure
 

@@ -45,7 +45,9 @@ Docs: https://docs.expo.dev/eas/index.md
 - Money is integer minor units everywhere (`src/domain/money.ts`). Never use floats for amounts.
 - Business logic goes in pure functions (`src/domain`, `src/features/*/*.ts`) with Jest tests; screens stay thin.
 - UI uses `src/components/ui` and semantic colours from `useTheme()`; no raw hex values in screens.
-- Be honest about unbuilt features: the app is device-local; the Supabase schema is applied but no screen uses it yet. Never fake payments, sync or invite acceptance.
+- Be honest about unbuilt features. Groups are either device-only or "shared online" (Supabase, guest/anonymous sign-in, RLS). The app never moves money: "Mark as paid" only records a payment. Never fake payments or sync.
+- Online data goes through `src/features/online/api.ts` (Supabase) and `mapping.ts` (rows → domain types); `GroupsProvider` routes each change to the server or the device. Schema changes are new files in `supabase/migrations/`.
+- Receipt scanning is `api/scan-receipt.ts`, a Vercel Function using AI Gateway (OIDC, no key). The model comes from `AI_GATEWAY_MODEL`.
 - Run `npm run check` (typecheck + lint + tests) before committing.
 - In this cloud environment the Expo API is blocked: use `EXPO_OFFLINE=1 npx expo install <pkg>`.
 - RNTL v14: `render` and `fireEvent.*` are async — always `await` them. Use `import Stack from 'expo-router/stack'` and `import { Tabs } from 'expo-router/js-tabs'`.

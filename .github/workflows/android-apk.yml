@@ -24,11 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Optional: set these under Settings → Secrets and variables → Actions → Variables.
-      # Without them the APK runs in on-device mode (everything still works locally).
-      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      EXPO_PUBLIC_APP_URL: ${{ vars.EXPO_PUBLIC_APP_URL }}
+      # Public web address. Its /app-config.json holds the public Supabase URL and
+      # publishable key (the same values the website ships), so they aren't stored in git.
+      APP_URL: ${{ vars.EXPO_PUBLIC_APP_URL || 'https://splitsmart-indol.vercel.app' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +43,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - run: npm ci
+
+      - name: Load public app config
+        run: |
+          if curl -fsSL "$APP_URL/app-config.json" -o app-config.json; then
+            node -e '
+              const c = require("./app-config.json");
+              const ok = (k) => typeof c[k] === "string" && c[k].length > 0;
+              if (ok("EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY") && !c.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_")) process.exit(1);
+              for (const [k, v] of Object.entries(c)) if (k.startsWith("EXPO_PUBLIC_")) console.log(k + "=" + v);
+            ' >> "$GITHUB_ENV"
+            echo "Loaded the public app config from $APP_URL"
+          else
+            echo "::warning::No app-config.json at $APP_URL — the APK will run in device-only mode."
+          fi
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install

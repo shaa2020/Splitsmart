@@ -63,6 +63,9 @@ function TransferCard({ transfer, details, onRecorded }: { transfer: Transfer; d
   const { recordSettlement } = useGroups();
   const { group, memberName } = details;
   const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const iPay = transfer.from === details.meId;
   const [amountText, setAmountText] = useState(toInputString(transfer.amount, group.currency));
   const from = memberName(transfer.from);
   const to = memberName(transfer.to);
@@ -70,9 +73,18 @@ function TransferCard({ transfer, details, onRecorded }: { transfer: Transfer; d
   const amountError =
     amount === null ? 'Enter a valid amount' : amount > transfer.amount ? `Can't be more than ${formatMoney(transfer.amount, group.currency)}` : null;
 
-  const record = () => {
-    if (amount === null || amountError) return;
-    recordSettlement({ groupId: group.id, fromMemberId: transfer.from, toMemberId: transfer.to, amount });
+  const record = async () => {
+    if (amount === null || amountError || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await recordSettlement({ groupId: group.id, fromMemberId: transfer.from, toMemberId: transfer.to, amount });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not record the payment.');
+      return;
+    } finally {
+      setSaving(false);
+    }
     setConfirming(false);
     onRecorded(`${from} → ${to}: ${formatMoney(amount, group.currency)}. Balances have been updated.`);
   };
@@ -111,16 +123,16 @@ function TransferCard({ transfer, details, onRecorded }: { transfer: Transfer; d
             error={amountError}
             hint="Record a smaller amount for a partial payment."
           />
-          <Text variant="caption" tone="muted">
-            Only record this once the money has actually been paid outside SplitSmart.
+          <Text variant="caption" tone={error ? 'negative' : 'muted'}>
+            {error ?? 'Only record this once the money has actually been paid outside SplitSmart — the app does not move money.'}
           </Text>
           <View style={styles.buttons}>
             <Button label="Cancel" variant="secondary" style={styles.flex} onPress={() => setConfirming(false)} />
-            <Button label="Record payment" style={styles.flex} disabled={!!amountError} onPress={record} testID="confirm-record-payment" />
+            <Button label={iPay ? 'Yes, I paid' : 'Record payment'} style={styles.flex} disabled={!!amountError} loading={saving} onPress={record} testID="confirm-record-payment" />
           </View>
         </View>
       ) : (
-        <Button label="Record a payment" variant="secondary" icon="create-outline" onPress={() => {
+        <Button label={iPay ? `Mark as paid to ${to}` : 'Record a payment'} variant={iPay ? 'primary' : 'secondary'} icon={iPay ? 'checkmark-circle-outline' : 'create-outline'} onPress={() => {
             setAmountText(toInputString(transfer.amount, group.currency));
             setConfirming(true);
           }}

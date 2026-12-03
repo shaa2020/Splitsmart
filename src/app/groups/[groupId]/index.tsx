@@ -13,6 +13,7 @@ import {
   SettlementRow,
   useGroupDetails,
   useGroups,
+  useLiveGroup,
   type GroupDetails,
 } from '@/features/groups';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -25,6 +26,7 @@ export default function GroupDetailsScreen() {
   const details = useGroupDetails(groupId);
   const [tab, setTab] = useState<Tab>('activity');
   const { isDesktop } = useResponsive();
+  useLiveGroup(details?.group.id, !!details?.group.remote);
 
   if (!details) return <GroupNotFound />;
   const { group } = details;
@@ -51,7 +53,7 @@ export default function GroupDetailsScreen() {
             {tab === 'members' ? <MembersList details={details} /> : null}
           </View>
         </View>
-        <DangerZone groupId={group.id} />
+        {!group.remote || group.remote.role === 'owner' ? <DangerZone groupId={group.id} shared={!!group.remote} /> : null}
       </Screen>
     </>
   );
@@ -73,6 +75,7 @@ function GroupHero({ details }: { details: GroupDetails }) {
               {group.name}
             </Text>
             {group.isSample ? <Badge label="Sample" tone="info" /> : null}
+            {group.remote ? <Badge label="Shared online" tone="positive" /> : null}
           </View>
           <View style={styles.row}>
             <AvatarStack people={group.members} size={22} ringColor={palette.navy[900]} />
@@ -197,13 +200,18 @@ function MembersList({ details }: { details: GroupDetails }) {
   const { addMember } = useGroups();
   const { group } = details;
   const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const name = draft.trim();
   const duplicate = group.members.some((m) => m.name.toLowerCase() === name.toLowerCase());
 
   const submit = () => {
     if (!name || duplicate) return;
-    addMember(group.id, name);
+    setError(null);
     setDraft('');
+    addMember(group.id, name).catch((e: unknown) => {
+      setDraft(name);
+      setError(e instanceof Error ? e.message : 'Could not add that person.');
+    });
   };
 
   return (
@@ -214,7 +222,13 @@ function MembersList({ details }: { details: GroupDetails }) {
           <Text variant="callout" style={styles.flex}>
             {m.name}
           </Text>
-          {m.isCurrentUser ? <Badge label="You" tone="positive" /> : <Badge label="Added by you" />}
+          {m.isCurrentUser ? (
+            <Badge label="You" tone="positive" />
+          ) : group.remote ? (
+            <Badge label={m.joined ? 'Joined' : 'Not joined yet'} tone={m.joined ? 'info' : 'neutral'} />
+          ) : (
+            <Badge label="Added by you" />
+          )}
         </View>
       ))}
       <View style={styles.addRow}>
@@ -226,7 +240,7 @@ function MembersList({ details }: { details: GroupDetails }) {
             onChangeText={setDraft}
             onSubmitEditing={submit}
             maxLength={40}
-            error={name && duplicate ? 'Already in this group' : null}
+            error={name && duplicate ? 'Already in this group' : error}
           />
         </View>
         <Button label="Add" variant="secondary" onPress={submit} disabled={!name || duplicate} style={styles.addButton} />
@@ -241,15 +255,23 @@ function MembersList({ details }: { details: GroupDetails }) {
   );
 }
 
-function DangerZone({ groupId }: { groupId: string }) {
+function DangerZone({ groupId, shared }: { groupId: string; shared: boolean }) {
   const { deleteGroup } = useGroups();
   const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!confirming) {
     return <Button label="Delete group" icon="trash-outline" variant="ghost" size="sm" style={styles.center} onPress={() => setConfirming(true)} />;
   }
   return (
     <Card variant="muted" padding="lg" style={styles.balancesCard}>
-      <Text variant="captionStrong">Delete this group and all its expenses from this device?</Text>
+      <Text variant="captionStrong">
+        {shared ? 'Delete this group and all its bills for everyone in it?' : 'Delete this group and all its expenses from this device?'}
+      </Text>
+      {error ? (
+        <Text variant="caption" tone="negative">
+          {error}
+        </Text>
+      ) : null}
       <View style={styles.row}>
         <Button label="Cancel" variant="secondary" size="sm" onPress={() => setConfirming(false)} />
         <Button
@@ -257,8 +279,9 @@ function DangerZone({ groupId }: { groupId: string }) {
           variant="danger"
           size="sm"
           onPress={() => {
-            router.replace('/groups');
-            deleteGroup(groupId);
+            deleteGroup(groupId)
+              .then(() => router.replace('/groups'))
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not delete the group.'));
           }}
         />
       </View>

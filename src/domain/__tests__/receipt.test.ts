@@ -1,4 +1,4 @@
-import { computeReceiptSplit, itemTotal, NO_ADJUSTMENT, type Receipt, type ReceiptItem } from '../receipt';
+import { computeReceiptSplit, itemTotal, NO_ADJUSTMENT, receiptShares, type Receipt, type ReceiptItem } from '../receipt';
 
 const members = ['me', 'ana', 'ben'];
 
@@ -70,5 +70,28 @@ describe('computeReceiptSplit', () => {
     const split = computeReceiptSplit(receipt([item('a', 500, ['me']), item('b', 700, [])]), members);
     expect(split.unclaimedItemIds).toEqual(['b']);
     expect(split.subtotal).toBe(1200);
+  });
+});
+
+describe('receiptShares (open bills)', () => {
+  it('keeps unclaimed items, and their part of the service charge, with the payer', () => {
+    const r = receipt([item('pizza', 1000, ['ana']), item('wine', 1000, [])], {
+      serviceCharge: { mode: 'percent', basisPoints: 1000 },
+    });
+    const shares = receiptShares(r, members, 'me');
+    expect(shares).toEqual(expect.arrayContaining([
+      { memberId: 'ana', amount: 1100 },
+      { memberId: 'me', amount: 1100 },
+    ]));
+    expect(shares.reduce((s, x) => s + x.amount, 0)).toBe(2200);
+  });
+
+  it('matches computeReceiptSplit once everything is claimed', () => {
+    const r = receipt([item('pizza', 1001, ['ana', 'ben'])], { tip: { mode: 'amount', amount: 99 } });
+    expect(receiptShares(r, members, 'me')).toEqual(computeReceiptSplit(r, members).shares);
+  });
+
+  it('gives the whole bill to the payer when nobody has claimed yet', () => {
+    expect(receiptShares(receipt([item('a', 500, []), item('b', 250, [])]), members, 'ben')).toEqual([{ memberId: 'ben', amount: 750 }]);
   });
 });

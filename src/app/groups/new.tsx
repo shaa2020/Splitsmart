@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
-import { Avatar, Button, Chip, Icon, Screen, Text, TextField } from '@/components/ui';
+import { Avatar, Banner, Button, Chip, Icon, Screen, SegmentedControl, Text, TextField } from '@/components/ui';
 import { CURRENCIES, DEFAULT_CURRENCY } from '@/domain';
 import { useGroups } from '@/features/groups';
 import { radii, spacing, useTheme } from '@/theme';
@@ -12,7 +12,12 @@ const MAX_NAME = 40;
 const MAX_MEMBERS = 50;
 
 export default function CreateGroupScreen() {
-  const { createGroup } = useGroups();
+  const { createGroup, online } = useGroups();
+  const [mode, setMode] = useState<'online' | 'device'>(online.available ? 'online' : 'device');
+  const [ownerName, setOwnerName] = useState(online.displayName);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isOnline = online.available && mode === 'online';
   const { colors } = useTheme();
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState(EMOJIS[0]);
@@ -24,6 +29,7 @@ export default function CreateGroupScreen() {
 
   const trimmedName = name.trim();
   const nameError = submitted && !trimmedName ? 'Give your group a name' : null;
+  const ownerError = submitted && isOnline && !ownerName.trim() ? 'Your friends will see this name' : null;
   const draft = memberDraft.trim();
   const duplicate = members.some((m) => m.toLowerCase() === draft.toLowerCase()) || draft.toLowerCase() === 'you';
 
@@ -34,17 +40,45 @@ export default function CreateGroupScreen() {
     memberInput.current?.focus();
   };
 
-  const submit = () => {
+  const submit = async () => {
     setSubmitted(true);
-    if (!trimmedName) return;
+    if (!trimmedName || (isOnline && !ownerName.trim()) || saving) return;
     // Include a name that was typed but not yet added — easy to forget the "Add" tap.
     const allMembers = draft && !duplicate ? [...members, draft] : members;
-    const group = createGroup({ name: trimmedName, emoji, currency, memberNames: allMembers });
-    router.replace({ pathname: '/groups/[groupId]', params: { groupId: group.id } });
+    setSaving(true);
+    setError(null);
+    try {
+      const group = await createGroup({ name: trimmedName, emoji, currency, memberNames: allMembers, online: isOnline, ownerName });
+      router.replace({ pathname: '/groups/[groupId]', params: { groupId: group.id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not create the group.');
+      setSaving(false);
+    }
   };
 
   return (
-    <Screen narrow footer={<Button label="Create group" size="lg" fullWidth onPress={submit} testID="create-group-submit" />}>
+    <Screen narrow footer={<Button label="Create group" size="lg" fullWidth onPress={submit} loading={saving} testID="create-group-submit" />}>
+      {online.available ? (
+        <View style={styles.section}>
+          <SegmentedControl
+            accessibilityLabel="Where this group lives"
+            options={[
+              { value: 'online', label: 'Shared online' },
+              { value: 'device', label: 'This device only' },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+          <Text variant="caption" tone="subtle">
+            {isOnline
+              ? 'Friends scan the QR code, type their name and pick their own items on their phone.'
+              : 'Only you can see this group. You can put it online later to invite people.'}
+          </Text>
+        </View>
+      ) : null}
+
+      {error ? <Banner tone="warning" icon="cloud-offline-outline" title="Couldn't create the group" message={error} /> : null}
+
       <View style={styles.section}>
         <TextField
           label="Group name"
@@ -60,6 +94,20 @@ export default function CreateGroupScreen() {
           testID="group-name-input"
         />
       </View>
+
+      {isOnline ? (
+        <View style={styles.section}>
+          <TextField
+            label="Your name"
+            placeholder="How friends know you"
+            value={ownerName}
+            onChangeText={setOwnerName}
+            maxLength={40}
+            error={ownerError}
+            testID="owner-name-input"
+          />
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <Text variant="captionStrong" tone="muted">
@@ -114,7 +162,7 @@ export default function CreateGroupScreen() {
               blurOnSubmit={false}
               maxLength={40}
               error={draft && duplicate ? 'That name is already in the group' : null}
-              hint="You can also invite people with a QR code after creating the group."
+              hint={isOnline ? 'Add people now, or let them join with the QR code. Someone added here can claim their name when they scan.' : 'Only names — these people won\u2019t see the group unless you put it online.'}
               testID="member-name-input"
             />
           </View>
@@ -122,7 +170,7 @@ export default function CreateGroupScreen() {
         </View>
 
         <View style={styles.memberList}>
-          <MemberPill name="You" seed="me" />
+          <MemberPill name={isOnline && ownerName.trim() ? `${ownerName.trim()} (you)` : 'You'} seed="me" />
           {members.map((m) => (
             <MemberPill key={m} name={m} onRemove={() => setMembers((prev) => prev.filter((x) => x !== m))} />
           ))}

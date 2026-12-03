@@ -1,0 +1,49 @@
+name: Receipt scan smoke test
+
+# Checks the live receipt scanner end to end: lists the vision models AI Gateway
+# offers, waits for the Vercel deployment, then scans a generated test receipt
+# as a guest user. Runs when the scan function changes, or from "Run workflow".
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ccr-eadea446-sveopl, main]
+    paths: ['api/**', '.github/workflows/scan-smoke-test.yml']
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_URL: ${{ vars.EXPO_PUBLIC_APP_URL || 'https://splitsmart-indol.vercel.app' }}
+    steps:
+      - name: Vision models available on AI Gateway
+        run: |
+          curl -fsSL https://ai-gateway.vercel.sh/v1/models \
+            | jq -r '.data[] | select((.type // "language") == "language") | select(((.tags // []) | index("vision")) or ((.input_modalities // []) | index("image"))) | select(.id | test("^(google|anthropic|openai)/")) | "\(.id)  in=\(.pricing.input // "?") out=\(.pricing.output // "?")"' \
+            | sort | tail -n 60
+
+      - name: Wait for the deployed scan function
+        run: |
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$APP_URL/api/scan-receipt")
+            echo "attempt $i: HTTP $code"
+            [ "$code" = "401" ] && exit 0
+            sleep 15
+          done
+          echo "::error::/api/scan-receipt is not deployed"; exit 1
+
+      - name: Scan a test receipt as a guest
+        run: |
+          curl -fsSL "$APP_URL/app-config.json" -o config.json
+          URL=$(jq -r .EXPO_PUBLIC_SUPABASE_URL config.json); KEY=$(jq -r .EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY config.json)
+          TOKEN=$(curl -fsS -X POST "$URL/auth/v1/signup" -H "apikey: $KEY" -H 'content-type: application/json' -d '{}' | jq -r .access_token)
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          printf '%s\n' "BURGER BAR LISBOA" "" "1 Truffle fries      6.50" "  + Truffle mayo     1.50" "  + Extra cheese     2.00" \
+            "2 Smash burger      25.00" "1 Lemonade           3.50" "" "Subtotal            38.50" "Service 10%         3.85" "TOTAL EUR           42.35" > receipt.txt
+          convert -size 900x900 xc:white -font DejaVu-Sans-Mono -pointsize 34 -fill black -annotate +40+70 "$(cat receipt.txt)" receipt.jpg
+          jq -n --arg image "$(base64 -w0 receipt.jpg)" '{image: $image, mediaType: "image/jpeg", currency: "EUR"}' > body.json
+          status=$(curl -s -o result.json -w '%{http_code}' -X POST "$APP_URL/api/scan-receipt" \
+            -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' --data-binary @body.json)
+          echo "HTTP $status"; jq . result.json
+          [ "$status" = "200" ] && jq -e '.receipt.items | length >= 3' result.json >/dev/null

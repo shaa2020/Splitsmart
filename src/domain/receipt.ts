@@ -131,3 +131,24 @@ export function computeReceiptSplit(receipt: Receipt, memberOrder: string[]): Re
     itemShares,
   };
 }
+
+const OPEN_CLAIM = '__unclaimed__';
+
+/**
+ * Shares for a saved itemised bill, including one that is still open because
+ * not everyone has picked their items yet. Unclaimed items (with their part of
+ * tax, service, tip and discount) stay with the person who paid until someone
+ * claims them, so balances always add up to the bill total.
+ */
+export function receiptShares(receipt: Receipt, memberOrder: string[], paidBy: string): ExpenseShare[] {
+  const items = receipt.items.map((item) =>
+    item.claimedBy.some((id) => memberOrder.includes(id)) ? item : { ...item, claimedBy: [OPEN_CLAIM] },
+  );
+  const split = computeReceiptSplit({ ...receipt, items }, [...memberOrder, OPEN_CLAIM]);
+  const byMember = new Map<string, number>();
+  for (const share of split.shares) {
+    const id = share.memberId === OPEN_CLAIM ? paidBy : share.memberId;
+    byMember.set(id, (byMember.get(id) ?? 0) + share.amount);
+  }
+  return [...byMember].map(([memberId, amount]) => ({ memberId, amount }));
+}

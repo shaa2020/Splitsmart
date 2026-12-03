@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { Avatar, Banner, Button, Card, Chip, Screen, SegmentedControl, Text, TextField } from '@/components/ui';
 import { formatMoney, type CurrencyCode, type Member } from '@/domain';
-import { CURRENT_USER_ID, GroupNotFound, useGroupDetails, useGroups } from '@/features/groups';
+import { GroupNotFound, useGroupDetails, useGroups } from '@/features/groups';
 import { AdjustmentRow } from '@/features/receipts/components/AdjustmentRow';
 import { ClaimItemCard } from '@/features/receipts/components/ClaimItemCard';
 import { ItemEditor } from '@/features/receipts/components/ItemEditor';
-import { ReceiptPhoto } from '@/features/receipts/components/ReceiptPhoto';
+import { ReceiptPhoto, type ReceiptPhotoValue } from '@/features/receipts/components/ReceiptPhoto';
+import { draftFromScan } from '@/features/receipts/scan';
 import { emptyItem, emptyReceiptDraft, evaluateReceipt, type AdjustmentKey, type ReceiptDraft } from '@/features/receipts/receiptForm';
 import { spacing } from '@/theme';
 
@@ -25,16 +26,27 @@ export default function ReceiptScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const details = useGroupDetails(groupId);
   if (!details) return <GroupNotFound />;
-  return <ReceiptFlow groupId={details.group.id} members={details.group.members} currency={details.group.currency} />;
+  return (
+    <ReceiptFlow groupId={details.group.id} members={details.group.members} currency={details.group.currency} meId={details.meId} shared={!!details.group.remote} />
+  );
 }
 
-function ReceiptFlow({ groupId, members, currency }: { groupId: string; members: Member[]; currency: CurrencyCode }) {
+interface ReceiptFlowProps {
+  groupId: string;
+  members: Member[];
+  currency: CurrencyCode;
+  meId: string;
+  /** Online group: the bill can be saved before everyone has picked, and each person finishes on their own phone. */
+  shared: boolean;
+}
+
+function ReceiptFlow({ groupId, members, currency, meId, shared }: ReceiptFlowProps) {
   const { addExpense } = useGroups();
   const [step, setStep] = useState<Step>('items');
   const [draft, setDraft] = useState<ReceiptDraft>(emptyReceiptDraft);
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<ReceiptPhotoValue | null>(null);
   const [showItemErrors, setShowItemErrors] = useState(false);
-  const [activeMemberId, setActiveMemberId] = useState(members.some((m) => m.id === CURRENT_USER_ID) ? CURRENT_USER_ID : members[0].id);
+  const [activeMemberId, setActiveMemberId] = useState(members.some((m) => m.id === meId) ? meId : members[0].id);
   const [paidBy, setPaidBy] = useState(activeMemberId);
   const memberOrder = useMemo(() => members.map((m) => m.id), [members]);
   const evaluation = useMemo(() => evaluateReceipt(draft, currency, memberOrder), [draft, currency, memberOrder]);
@@ -48,17 +60,29 @@ function ReceiptFlow({ groupId, members, currency }: { groupId: string; members:
     if (evaluation.itemsReady) setStep('assign');
   };
 
-  const save = () => {
-    if (!evaluation.canSave || !split || !evaluation.receipt) return;
-    addExpense({
-      groupId,
-      description: draft.description,
-      amount: split.total,
-      paidBy,
-      splitMethod: 'itemized',
-      shares: split.shares,
-      receipt: evaluation.receipt,
-    });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const canSave = shared ? evaluation.itemsReady : evaluation.canSave;
+
+  const save = async () => {
+    if (!canSave || !split || !evaluation.receipt || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await addExpense({
+        groupId,
+        description: draft.description,
+        amount: split.total,
+        paidBy,
+        splitMethod: 'itemized',
+        shares: split.shares,
+        receipt: evaluation.receipt,
+      });
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Could not save the bill.');
+      setSaving(false);
+      return;
+    }
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: '/groups/[groupId]', params: { groupId } });
   };
@@ -81,14 +105,25 @@ function ReceiptFlow({ groupId, members, currency }: { groupId: string; members:
     ) : (
       <View style={styles.footer}>
         <View style={styles.flex}>
-          <Text variant="caption" tone={split?.unclaimedItemIds.length ? 'negative' : 'muted'}>
-            {split?.unclaimedItemIds.length ? `${split.unclaimedItemIds.length} item${split.unclaimedItemIds.length > 1 ? 's' : ''} not picked yet` : 'All items picked'}
+          <Text variant="caption" tone={saveError || (split?.unclaimedItemIds.length && !shared) ? 'negative' : 'muted'} numberOfLines={2}>
+            {saveError ??
+              (split?.unclaimedItemIds.length
+                ? `${split.unclaimedItemIds.length} item${split.unclaimedItemIds.length > 1 ? 's' : ''} not picked yet${shared ? ' · others can pick on their phone' : ''}`
+                : 'All items picked')}
           </Text>
           <Text variant="title3" numeric>
             {split ? formatMoney(split.total, currency) : '—'}
           </Text>
         </View>
-        <Button label="Save bill" icon="checkmark" size="lg" disabled={!evaluation.canSave} onPress={save} testID="receipt-save" />
+        <Button
+          label={shared && split?.unclaimedItemIds.length ? 'Save & share' : 'Save bill'}
+          icon="checkmark"
+          size="lg"
+          disabled={!canSave}
+          loading={saving}
+          onPress={save}
+          testID="receipt-save"
+        />
       </View>
     );
 
@@ -116,7 +151,15 @@ function ReceiptFlow({ groupId, members, currency }: { groupId: string; members:
             testID="receipt-description"
           />
 
-          <ReceiptPhoto uri={photoUri} onChange={setPhotoUri} />
+          <ReceiptPhoto
+            photo={photo}
+            onChange={setPhoto}
+            currency={currency}
+            onScanned={(scan) => {
+              setDraft((current) => draftFromScan(scan, currency, current));
+              setShowItemErrors(true);
+            }}
+          />
 
           <View style={styles.section}>
             <Text variant="title3">Items</Text>
@@ -184,7 +227,9 @@ function ReceiptFlow({ groupId, members, currency }: { groupId: string; members:
           <Card padding="lg" style={styles.section}>
             <Text variant="bodyStrong">Who&apos;s choosing?</Text>
             <Text variant="caption" tone="muted">
-              Pass the phone around: pick your name, then tap everything you had. Shared dishes are split between everyone who taps them.
+              {shared
+                ? 'Tap what you had, then save. Everyone in the group can open the bill on their own phone and tap their items — or pass your phone around.'
+                : 'Pass the phone around: pick your name, then tap everything you had. Shared dishes are split between everyone who taps them.'}
             </Text>
             <View style={styles.wrap} accessibilityRole="radiogroup">
               {members.map((m) => (
@@ -198,9 +243,11 @@ function ReceiptFlow({ groupId, members, currency }: { groupId: string; members:
                 />
               ))}
             </View>
-            <Text variant="caption" tone="subtle">
-              Picking on each person&apos;s own phone needs accounts and sync, which are coming later.
-            </Text>
+            {shared ? null : (
+              <Text variant="caption" tone="subtle">
+                To let everyone pick on their own phone, put this group online from its invite page.
+              </Text>
+            )}
           </Card>
 
           <View style={styles.section}>

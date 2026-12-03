@@ -6,7 +6,7 @@ import { formatMoney, type Expense, type Group, type Settlement } from '@/domain
 import { formatRelativeDay } from '@/lib/dates';
 import { radii, spacing, useTheme } from '@/theme';
 
-import { CURRENT_USER_ID } from '../state';
+import { currentMemberId } from '../state';
 
 function nameOf(group: Group, id: string) {
   return group.members.find((m) => m.id === id)?.name ?? 'Former member';
@@ -15,8 +15,9 @@ function nameOf(group: Group, id: string) {
 export function ExpenseRow({ expense, group, showGroup }: { expense: Expense; group: Group; showGroup?: boolean }) {
   const { colors } = useTheme();
   const payer = nameOf(group, expense.paidBy);
-  const myShare = expense.shares.find((s) => s.memberId === CURRENT_USER_ID)?.amount ?? 0;
-  const iPaid = expense.paidBy === CURRENT_USER_ID;
+  const meId = currentMemberId(group);
+  const myShare = expense.shares.find((s) => s.memberId === meId)?.amount ?? 0;
+  const iPaid = expense.paidBy === meId;
   const myImpact = (iPaid ? expense.amount : 0) - myShare;
 
   return (

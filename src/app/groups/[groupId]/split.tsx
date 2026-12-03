@@ -5,37 +5,47 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Avatar, Banner, Button, Card, Chip, Icon, Screen, SegmentedControl, Text, TextField } from '@/components/ui';
 import { formatMoney, getCurrency, type Member, type SplitMethod } from '@/domain';
 import { computeSplitPreview, initialSplitValues, type SplitFormValues } from '@/features/expenses/splitForm';
-import { CURRENT_USER_ID, GroupNotFound, useGroupDetails, useGroups } from '@/features/groups';
+import { GroupNotFound, useGroupDetails, useGroups } from '@/features/groups';
 import { fontFamilies, radii, spacing, useTheme } from '@/theme';
 
 export default function SplitBillScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const details = useGroupDetails(groupId);
   if (!details) return <GroupNotFound />;
-  return <SplitBillForm groupId={details.group.id} members={details.group.members} currency={details.group.currency} />;
+  return <SplitBillForm groupId={details.group.id} members={details.group.members} currency={details.group.currency} meId={details.meId} />;
 }
 
-function SplitBillForm({ groupId, members, currency }: { groupId: string; members: Member[]; currency: string }) {
+function SplitBillForm({ groupId, members, currency, meId }: { groupId: string; members: Member[]; currency: string; meId: string }) {
   const { addExpense } = useGroups();
   const { colors } = useTheme();
-  const [values, setValues] = useState<SplitFormValues>(() => initialSplitValues(members, CURRENT_USER_ID));
+  const [values, setValues] = useState<SplitFormValues>(() => initialSplitValues(members, meId));
   const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const preview = useMemo(() => computeSplitPreview(values, members, currency), [values, members, currency]);
   const set = <K extends keyof SplitFormValues>(key: K, value: SplitFormValues[K]) => setValues((v) => ({ ...v, [key]: value }));
   const shareFor = (memberId: string) => preview.shares.find((s) => s.memberId === memberId)?.amount ?? 0;
   const show = (message?: string) => (submitted ? message : undefined);
 
-  const save = () => {
+  const save = async () => {
     setSubmitted(true);
-    if (!preview.isValid || preview.amount === null) return;
-    addExpense({
-      groupId,
-      description: values.description,
-      amount: preview.amount,
-      paidBy: values.paidBy,
-      splitMethod: values.method,
-      shares: preview.shares,
-    });
+    if (!preview.isValid || preview.amount === null || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await addExpense({
+        groupId,
+        description: values.description,
+        amount: preview.amount,
+        paidBy: values.paidBy,
+        splitMethod: values.method,
+        shares: preview.shares,
+      });
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Could not save the expense.');
+      setSaving(false);
+      return;
+    }
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: '/groups/[groupId]', params: { groupId } });
   };
@@ -64,11 +74,11 @@ function SplitBillForm({ groupId, members, currency }: { groupId: string; member
       footer={
         <View style={styles.footer}>
           <View style={styles.flex}>
-            <Text variant="caption" tone={summaryWarn ? 'negative' : 'muted'} numberOfLines={2}>
-              {summary}
+            <Text variant="caption" tone={summaryWarn || saveError ? 'negative' : 'muted'} numberOfLines={3}>
+              {saveError ?? summary}
             </Text>
           </View>
-          <Button label="Save expense" icon="checkmark" size="lg" onPress={save} testID="save-expense" />
+          <Button label="Save expense" icon="checkmark" size="lg" onPress={save} loading={saving} testID="save-expense" />
         </View>
       }>
       <Card padding="md" onPress={() => router.replace({ pathname: '/groups/[groupId]/receipt', params: { groupId } })} accessibilityLabel="Have a receipt? Split it item by item">

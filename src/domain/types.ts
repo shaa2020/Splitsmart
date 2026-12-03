@@ -12,6 +12,8 @@ export interface Member {
   name: string;
   /** True for the person using this device. */
   isCurrentUser?: boolean;
+  /** Online groups only: this person has joined with their own phone (not just added by name). */
+  joined?: boolean;
 }
 
 export interface Group {
@@ -24,6 +26,8 @@ export interface Group {
   inviteCode: string;
   createdAt: string;
   isSample?: boolean;
+  /** Set for groups stored online (Supabase) that other people can join. */
+  remote?: { role: 'owner' | 'member' };
 }
 
 export type SplitMethod = 'equal' | 'exact' | 'shares' | 'itemized';
@@ -47,6 +51,8 @@ export interface Expense {
   /** Line items, add-ons and charges for itemized expenses. */
   receipt?: import('./receipt').Receipt;
   createdAt: string;
+  /** Online groups only: whether the person on this device added this bill. */
+  createdByMe?: boolean;
 }
 
 /** A payment one member made to another outside the app, recorded manually. */
