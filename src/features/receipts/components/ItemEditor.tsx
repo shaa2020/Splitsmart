@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, CompactInput, Icon, Text } from '@/components/ui';
+import { Button, CompactInput, Icon, Text } from '@/components/ui';
 import { formatMoney, itemTotal, parseAmountOrZero, type CurrencyCode } from '@/domain';
 import { radii, spacing, useTheme } from '@/theme';
 
@@ -14,10 +14,12 @@ interface ItemEditorProps {
   showErrors: boolean;
   onChange: (item: ItemDraft) => void;
   onRemove: () => void;
+  /** Collapses the editor back to a read-only row. */
+  onDone?: () => void;
 }
 
 /** Edits one receipt line with its add-ons nested underneath (e.g. fries → mayo, extra cheese). */
-export function ItemEditor({ item, index, currency, errors, showErrors, onChange, onRemove }: ItemEditorProps) {
+export function ItemEditor({ item, index, currency, errors, showErrors, onChange, onRemove, onDone }: ItemEditorProps) {
   const { colors } = useTheme();
   const set = (patch: Partial<ItemDraft>) => onChange({ ...item, ...patch });
   const unit = parseAmountOrZero(item.priceText, currency);
@@ -29,7 +31,7 @@ export function ItemEditor({ item, index, currency, errors, showErrors, onChange
   const label = item.name.trim() || `Item ${index + 1}`;
 
   return (
-    <Card padding="lg" style={styles.card} testID={`item-editor-${index}`}>
+    <View style={[styles.card, { backgroundColor: colors.surfaceMuted }]} testID={`item-editor-${index}`}>
       <View style={styles.row}>
         <CompactInput
           value={item.name}
@@ -37,8 +39,10 @@ export function ItemEditor({ item, index, currency, errors, showErrors, onChange
           placeholder="Item, e.g. Truffle fries"
           accessibilityLabel={`Item ${index + 1} name`}
           invalid={showErrors && !!errors?.name}
-          style={styles.flex}
-          maxLength={60}
+          style={[styles.flex, styles.name]}
+          maxLength={80}
+          multiline
+          blurOnSubmit
           testID={`item-name-${index}`}
         />
         <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${label}`} hitSlop={8} style={styles.iconBtn}>
@@ -112,16 +116,19 @@ export function ItemEditor({ item, index, currency, errors, showErrors, onChange
           accessibilityHint={`Adds an extra like sauce or cheese to ${label}`}
           testID={`add-addon-${index}`}
         />
-        <Text variant="captionStrong" tone={total === null ? 'subtle' : 'default'} numeric>
-          {total === null ? '—' : formatMoney(total, currency)}
-        </Text>
+        <View style={styles.footerEnd}>
+          <Text variant="captionStrong" tone={total === null ? 'subtle' : 'default'} numeric>
+            {total === null ? '—' : formatMoney(total, currency)}
+          </Text>
+          {onDone ? <Button label="Done" size="sm" variant="secondary" onPress={onDone} testID={`item-done-${index}`} /> : null}
+        </View>
       </View>
       {showErrors && errors ? (
         <Text variant="caption" tone="negative">
           {[errors.name, errors.price, ...Object.values(errors.addOns ?? {}).map((e) => `Add-on: ${e}`)].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -133,14 +140,16 @@ function QtyButton({ icon, label, onPress, disabled }: { icon: 'add' | 'remove';
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.qtyBtn, { backgroundColor: colors.surfaceMuted, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.qtyBtn, { backgroundColor: colors.surface, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
       <Icon name={icon} size={16} color={colors.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.sm },
+  card: { gap: spacing.sm, padding: spacing.md, borderRadius: radii.md },
+  name: { paddingVertical: spacing.sm, textAlignVertical: 'top' },
+  footerEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   iconBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

@@ -8,10 +8,11 @@ import { GroupNotFound, useGroupDetails, useGroups } from '@/features/groups';
 import { AdjustmentRow } from '@/features/receipts/components/AdjustmentRow';
 import { ClaimItemCard } from '@/features/receipts/components/ClaimItemCard';
 import { ItemEditor } from '@/features/receipts/components/ItemEditor';
+import { ReceiptItemRow } from '@/features/receipts/components/ReceiptItemRow';
 import { ReceiptPhoto, type ReceiptPhotoValue } from '@/features/receipts/components/ReceiptPhoto';
 import { draftFromScan } from '@/features/receipts/scan';
 import { emptyItem, emptyReceiptDraft, evaluateReceipt, type AdjustmentKey, type ReceiptDraft } from '@/features/receipts/receiptForm';
-import { spacing } from '@/theme';
+import { radii, spacing, useTheme } from '@/theme';
 
 type Step = 'items' | 'assign';
 
@@ -42,8 +43,11 @@ interface ReceiptFlowProps {
 
 function ReceiptFlow({ groupId, members, currency, meId, shared }: ReceiptFlowProps) {
   const { addExpense } = useGroups();
+  const { colors } = useTheme();
   const [step, setStep] = useState<Step>('items');
   const [draft, setDraft] = useState<ReceiptDraft>(emptyReceiptDraft);
+  // The one item open for editing; the rest show as a compact list. Starts on the blank first item.
+  const [editingId, setEditingId] = useState<string | null>(() => draft.items[0]?.id ?? null);
   const [photo, setPhoto] = useState<ReceiptPhotoValue | null>(null);
   const [showItemErrors, setShowItemErrors] = useState(false);
   const [activeMemberId, setActiveMemberId] = useState(members.some((m) => m.id === meId) ? meId : members[0].id);
@@ -88,6 +92,8 @@ function ReceiptFlow({ groupId, members, currency, meId, shared }: ReceiptFlowPr
   };
 
   const claimedCount = split ? draft.items.length - split.unclaimedItemIds.length : 0;
+  const activeItemCount = draft.items.filter((i) => i.claimedBy.includes(activeMemberId)).length;
+  const activeTotal = split?.people.find((p) => p.memberId === activeMemberId)?.total ?? 0;
 
   const footer =
     step === 'items' ? (
@@ -157,29 +163,68 @@ function ReceiptFlow({ groupId, members, currency, meId, shared }: ReceiptFlowPr
             currency={currency}
             onScanned={(scan) => {
               setDraft((current) => draftFromScan(scan, currency, current));
+              setEditingId(null);
               setShowItemErrors(true);
             }}
           />
 
           <View style={styles.section}>
-            <Text variant="title3">Items</Text>
+            <View style={styles.itemsHeader}>
+              <Text variant="title3">Items</Text>
+              <Text variant="callout" tone="muted" numeric>
+                {draft.items.length} {draft.items.length === 1 ? 'item' : 'items'}
+                {split ? ` · ${formatMoney(split.subtotal, currency)}` : ''}
+              </Text>
+            </View>
             <Text variant="caption" tone="muted">
-              Add extras like sauces or extra cheese as add-ons under their dish — they&apos;ll be paid by whoever had that dish.
+              Tap an item to fix its name or price. Put sauces and extras under their dish as add-ons.
             </Text>
-            {draft.items.map((item, index) => (
-              <ItemEditor
-                key={item.id}
-                item={item}
-                index={index}
-                currency={currency}
-                errors={evaluation.errors.items[item.id]}
-                showErrors={showItemErrors}
-                onChange={(next) => updateItems((items) => items.map((i) => (i.id === item.id ? next : i)))}
-                onRemove={() => updateItems((items) => items.filter((i) => i.id !== item.id))}
-              />
-            ))}
+            {draft.items.length > 0 ? (
+              <Card padding="none" style={styles.list}>
+                {draft.items.map((item, index) => (
+                  <View key={item.id} style={index > 0 ? [styles.divider, { borderTopColor: colors.border }] : undefined}>
+                    {item.id === editingId ? (
+                      <View style={styles.editorWrap}>
+                        <ItemEditor
+                          item={item}
+                          index={index}
+                          currency={currency}
+                          errors={evaluation.errors.items[item.id]}
+                          showErrors={showItemErrors}
+                          onChange={(next) => updateItems((items) => items.map((i) => (i.id === item.id ? next : i)))}
+                          onRemove={() => {
+                            updateItems((items) => items.filter((i) => i.id !== item.id));
+                            setEditingId(null);
+                          }}
+                          onDone={() => setEditingId(null)}
+                        />
+                      </View>
+                    ) : (
+                      <ReceiptItemRow
+                        item={item}
+                        index={index}
+                        currency={currency}
+                        errors={evaluation.errors.items[item.id]}
+                        showErrors={showItemErrors}
+                        onPress={() => setEditingId(item.id)}
+                      />
+                    )}
+                  </View>
+                ))}
+              </Card>
+            ) : null}
             {showItemErrors && evaluation.errors.noItems ? <Banner tone="warning" title={evaluation.errors.noItems} /> : null}
-            <Button label="Add item" icon="add" variant="secondary" onPress={() => updateItems((items) => [...items, emptyItem()])} testID="add-item" />
+            <Button
+              label="Add item"
+              icon="add"
+              variant="secondary"
+              onPress={() => {
+                const item = emptyItem();
+                updateItems((items) => [...items, item]);
+                setEditingId(item.id);
+              }}
+              testID="add-item"
+            />
           </View>
 
           <Card padding="lg" style={styles.section}>
@@ -250,9 +295,27 @@ function ReceiptFlow({ groupId, members, currency, meId, shared }: ReceiptFlowPr
             )}
           </Card>
 
+          <View style={[styles.activeSummary, { backgroundColor: colors.accentSoft }]} testID="active-summary">
+            <Avatar name={nameOf(activeMemberId)} seed={activeMemberId} size={36} />
+            <View style={styles.flex}>
+              <Text variant="bodyStrong">{nameOf(activeMemberId)}</Text>
+              <Text variant="caption" tone="muted">
+                {activeItemCount === 0 ? 'Tap the items below that were yours' : `${activeItemCount} ${activeItemCount === 1 ? 'item' : 'items'} picked`}
+              </Text>
+            </View>
+            <View style={styles.activeTotal}>
+              <Text variant="caption" tone="muted">
+                Pays
+              </Text>
+              <Text variant="title3" numeric>
+                {formatMoney(activeTotal, currency)}
+              </Text>
+            </View>
+          </View>
+
           <View style={styles.section}>
             <Text variant="captionStrong" tone="muted">
-              {claimedCount} of {draft.items.length} items picked · choosing for {nameOf(activeMemberId)}
+              {claimedCount} of {draft.items.length} items picked by someone
             </Text>
             {evaluation.receipt?.items.map((item) => (
               <ClaimItemCard
@@ -360,6 +423,12 @@ function TotalsTable({ split, currency }: { split: ReturnType<typeof evaluateRec
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: spacing.md },
+  itemsHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.md },
+  list: { overflow: 'hidden' },
+  activeSummary: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radii.lg },
+  activeTotal: { alignItems: 'flex-end' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
+  editorWrap: { padding: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

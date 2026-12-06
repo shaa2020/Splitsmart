@@ -100,6 +100,12 @@ describe('core flow', () => {
     await fireEvent.changeText(screen.getByTestId('item-name-1'), 'Burger');
     await fireEvent.changeText(screen.getByTestId('item-price-1'), '14');
     expect(screen.getByTestId('receipt-total')).toHaveTextContent('$23.50');
+    // Finished items collapse into a compact row; tapping one opens it again.
+    expect(screen.getByTestId('item-row-0')).toHaveTextContent(/Truffle fries.*Mayo.*\$9\.50/);
+    await fireEvent.press(screen.getByTestId('item-done-1'));
+    expect(screen.queryByTestId('item-name-1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('item-row-0'));
+    expect(screen.getByTestId('item-name-0')).toHaveDisplayValue('Truffle fries');
     await fireEvent.press(screen.getByTestId('receipt-next'));
 
     // Step 2: nothing claimed yet, so saving is blocked
@@ -110,6 +116,7 @@ describe('core flow', () => {
     await fireEvent.press(ana);
     await fireEvent.press(burger);
     expect(screen.getByTestId('person-total-me')).toHaveTextContent(/Items \$9\.50/);
+    expect(screen.getByTestId('active-summary')).toHaveTextContent(/Ana.*1 item picked.*\$14\.00/);
     expect(screen.getAllByText('$14.00').length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByTestId('receipt-save'));
 
