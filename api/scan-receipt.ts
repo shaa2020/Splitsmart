@@ -12,8 +12,20 @@
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
-// Cheap, capable vision model from the AI Gateway catalog; override with AI_GATEWAY_MODEL.
-const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
+// Cheap vision models from the AI Gateway catalog, tried in order. The first
+// one the Vercel team may use (free tier or paid credit) wins. Set
+// AI_GATEWAY_MODEL to pin a single model instead.
+const CANDIDATE_MODELS = [
+  'google/gemini-2.5-flash',
+  'google/gemini-2.5-flash-lite',
+  'google/gemini-3-flash',
+  'openai/gpt-5.4-nano',
+  'openai/gpt-5.4-mini',
+  'anthropic/claude-haiku-4.5',
+  'anthropic/claude-haiku-5.5',
+];
+// Errors that mean "this model isn't available to this account" — try the next one.
+const MODEL_UNAVAILABLE = /free tier|do not have access|not available|not found|no such model|unsupported model/i;
 const DAILY_LIMIT = Number(process.env.SCAN_DAILY_LIMIT ?? 30);
 const MAX_BASE64_LENGTH = 4_000_000; // ~3 MB image; Vercel's request limit is 4.5 MB
 
@@ -54,7 +66,12 @@ Extract every ordered item exactly as printed. Rules:
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+      // Lets the smoke test wait for this exact deployment.
+      'x-app-commit': process.env.VERCEL_GIT_COMMIT_SHA ?? 'local',
+    },
   });
 }
 
@@ -106,24 +123,41 @@ export async function POST(request: Request): Promise<Response> {
   if ('error' in auth) return auth.error;
 
   const currencyHint = typeof body.currency === 'string' && /^[A-Z]{3}$/.test(body.currency) ? body.currency : null;
+  const models = process.env.AI_GATEWAY_MODEL ? [process.env.AI_GATEWAY_MODEL] : CANDIDATE_MODELS;
+  const deadline = AbortSignal.timeout(55_000);
   try {
-    const { output } = await generateText({
-      model: process.env.AI_GATEWAY_MODEL || DEFAULT_MODEL,
-      output: Output.object({ schema: receiptSchema }),
-      system: PROMPT,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: `Read this receipt.${currencyHint ? ` The group pays in ${currencyHint}.` : ''}` },
-            { type: 'file', mediaType, data: image },
+    let output: ScannedReceipt | undefined;
+    let lastError: unknown;
+    for (const model of models) {
+      try {
+        const result = await generateText({
+          model,
+          output: Output.object({ schema: receiptSchema }),
+          system: PROMPT,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: `Read this receipt.${currencyHint ? ` The group pays in ${currencyHint}.` : ''}` },
+                { type: 'file', mediaType, data: image },
+              ],
+            },
           ],
-        },
-      ],
-      maxRetries: 1,
-      abortSignal: AbortSignal.timeout(55_000),
-      providerOptions: { gateway: { user: auth.userId, tags: ['feature:scan-receipt'] } },
-    });
+          maxRetries: 1,
+          abortSignal: deadline,
+          providerOptions: { gateway: { user: auth.userId, tags: ['feature:scan-receipt'] } },
+        });
+        output = result.output;
+        console.log('scan-receipt model', model);
+        break;
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        if (!MODEL_UNAVAILABLE.test(message)) throw error;
+        console.warn('scan-receipt model unavailable', model, message.slice(0, 200));
+      }
+    }
+    if (!output) throw lastError ?? new Error('No model available');
     if (!output.isReceipt || output.items.length === 0) {
       return json({ error: "Couldn't find any items. Try a sharper, well-lit photo of the whole receipt." }, 422);
     }
@@ -131,7 +165,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error('scan-receipt failed', message);
-    if (/credit card|insufficient (funds|credit)|budget/i.test(message)) {
+    if (/credit card|insufficient (funds|credit)|budget|free tier|top-up|do not have access/i.test(message)) {
       return json({ error: "Automatic reading isn't switched on for this app yet. Type the items in for now." }, 503);
     }
     return json({ error: 'Reading the receipt failed. Please try again, or type the items in.' }, 502);

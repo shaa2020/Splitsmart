@@ -25,13 +25,15 @@ jobs:
 
       - name: Wait for the deployed scan function
         run: |
-          for i in $(seq 1 40); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$APP_URL/api/scan-receipt")
-            echo "attempt $i: HTTP $code"
-            [ "$code" = "401" ] && exit 0
+          # On pushes, wait until Vercel serves this exact commit; manual runs test whatever is live.
+          want="${{ github.event_name == 'push' && github.sha || '' }}"
+          for i in $(seq 1 48); do
+            commit=$(curl -s -D - -o /dev/null -X POST "$APP_URL/api/scan-receipt" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-app-commit"{print $2}')
+            echo "attempt $i: live commit ${commit:-none}"
+            if [ -n "$commit" ] && { [ -z "$want" ] || [ "$commit" = "$want" ]; }; then exit 0; fi
             sleep 15
           done
-          echo "::error::/api/scan-receipt is not deployed"; exit 1
+          echo "::error::The expected deployment of /api/scan-receipt never went live"; exit 1
 
       - name: Scan a test receipt as a guest
         run: |
